@@ -20,6 +20,7 @@ The guides describe the current `main` branch.
 | [Architecture](architecture.md) | Find the project and the class that owns a behavior |
 | [QA checklist](qa-checklist.md) | Do the manual checks for a release candidate |
 | [Release Lidget](releasing.md) | Tag, review, and publish a release |
+| [Linux plan](plans/linux-plan.md) | See the decisions, the tasks, and the evidence of the Linux version on the `linux` branch |
 | [Writing guide and glossary](writing-guide.md) | Write documentation, and use the project terms |
 | [AGENTS.md](../AGENTS.md) | Give instructions to a coding agent |
 
