@@ -1,6 +1,6 @@
 # Lidget for Linux — Development plan
 
-> Status: Planned · Planned: 2026-11-26 · Branch: `linux`
+> Status: Pending (go or no-go on T-L0.2) · Planned: 2026-11-26 · Branch: `linux`
 
 This plan covers a Linux version of Lidget for KDE Plasma 6 on Wayland.
 [The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D67.
@@ -88,6 +88,11 @@ The list comes from `/usr/lib/qt6/qml/org/kde/plasma/workspace/dbus/dbusplugin.q
 | `SessionBus.asyncCall` | Calls `Refresh` and `UpdateSettings`. |
 | `DBusServiceWatcher` | Shows when the service is not running. |
 
+`asyncCall` gives the `DBusPendingReply` to the two callbacks, not the return value.
+A string result is in `reply.value.value`, and an error text is in `reply.error.message`.
+A settings page can have a `saveConfig()` function and an `unsavedChanges` property.
+`AppletConfiguration.qml` of Plasma calls the function at **Apply** and uses the property to enable **Apply**.
+
 ### Portability of the core
 
 `Lidget.Core` and `Lidget.Providers` target `net10.0`.
@@ -164,7 +169,7 @@ Alternatives that the maintainer did not select:
 
 Outcome: the core builds and tests on Linux, and the spike numbers are in the [evidence log](#evidence-log).
 
-- [ ] **T-L0.1 Linux build**
+- [x] **T-L0.1 Linux build**
   - Objective: build and test the portable projects on Linux.
   - Touches: `Lidget.Linux.slnf`, tests that fail only on Linux.
   - Depends on: none.
@@ -214,3 +219,43 @@ Start L1 only after a go decision on T-L0.2.
 ## Evidence log
 
 Each entry has a date, a revision, the commands, the results, and the open gates.
+
+### 2026-11-26 — T-L0.1 Linux build and T-L0.2 D-Bus spike (revision `fe054a0`)
+
+- Setup: `dotnet-sdk` 10.0.114 from the Arch `extra` repository. `dotnet build Lidget.Linux.slnf` gives 0 warnings.
+- Tests: `dotnet test Lidget.Linux.slnf` gives 360 passed and 6 skipped.
+  `WindowsFact` skips 4 statusline tests and 2 Codex locator tests that use Windows paths.
+- Spike service: `lidget serve --interval 10` (Release, framework-dependent) sends a fake snapshot every 10 seconds.
+  This rate is 6 times the MVP rate of one rebuild every 60 seconds.
+- D-Bus checks with `busctl` and `dbus-monitor`:
+  - The introspection shows the contract, and each property has `emits-change`.
+  - Each change sends one `PropertiesChanged` signal.
+  - `UpdateSettings` returns the error text for a value out of range, and an empty string on success.
+  - A second copy cannot get the bus name, and stops with exit code 1.
+  - At `SIGTERM`, the service stops cleanly.
+- Widget checks in the top panel (Plasma 6.8.3, Wayland):
+  - The panel text and the popup follow `Snapshot`. The popup opened with a temporary global shortcut, and Plasma put it below the panel item.
+  - At a service stop, the widget shows the not-running state. At a new start, it reads the properties again with `updateAll()`.
+  - The settings dialog shows the live `Settings` values. **Apply** stays disabled while the values do not change.
+  - `qml6` (offscreen) called `UpdateSettings`, `Refresh`, and an unknown method with the widget code. The results are in [Plasma QML D-Bus module](#plasma-qml-d-bus-module).
+- Measurements, 10 minutes, one sample each minute from `/proc`:
+
+  | Item | Result |
+  | --- | --- |
+  | Delay from a push to the widget | 71 pushes: median 1 ms, maximum 1 ms. The first read after a widget load or a service start took 28 ms to 920 ms. |
+  | Service CPU | 0.33 s in the last 9 minutes: 0.06% of one core |
+  | Service memory | RSS 42 MB to 54 MB, PSS 25 MB to 36 MB. The value went up during the run. |
+  | plasmashell memory | +1.3 MB with the widget in the panel. +8 MB after the first popup open, and +14 MB after the settings dialog opened one time. |
+  | Fallback: one start of `lidget status --json` | 6 runs: 62 ms to 72 ms wall time, 61 ms to 70 ms CPU, 32 MB peak RSS |
+
+- Comparison: a fallback poll every 10 seconds uses about 0.65% of one core, and every 60 seconds about 0.11%.
+  The data in the widget can be as old as the poll interval.
+  The fallback does not remove the service, because notifications and history need a process that runs all the time.
+- Findings for L1:
+  - A scripted change of the panel order takes effect only after a Plasma restart. `lidget setup` must not depend on it.
+  - The service memory went up in 10 minutes. T-L1.2 must measure it for 1 hour, and try the garbage collector settings.
+  - The spike text used "C" for Claude and for Codex. T-L1.3 uses the provider logos.
+- The spike widget, its shortcut, and its package were removed, and the panel order is the same as before.
+- Open gates:
+  - A click on **Apply** in the real dialog is not tested. The session had no tool to click.
+  - The maintainer decides go or no-go (L7).
