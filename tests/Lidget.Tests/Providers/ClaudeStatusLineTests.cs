@@ -30,7 +30,7 @@ public class ClaudeStatusLineTests : IDisposable
 
     private JsonObject ReadSettings() => JsonNode.Parse(File.ReadAllText(SettingsPath))!.AsObject();
 
-    [Fact]
+    [WindowsFact("The statusline wrapper uses Windows paths and powershell.exe. The Linux plan does not include it.")]
     public void EnableAndDisableWithoutOriginalStatusLine()
     {
         WriteSettings("""{ "permissions": { "allow": ["Bash(ls:*)"] }, "effortLevel": "high" }""");
@@ -104,7 +104,7 @@ public class ClaudeStatusLineTests : IDisposable
         Assert.True(Installer.IsEnabled());
     }
 
-    [Fact]
+    [WindowsFact("The statusline wrapper uses Windows paths and powershell.exe. The Linux plan does not include it.")]
     public void CommandUsesHomeRelativePathUnderProfile()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -185,7 +185,7 @@ public class ClaudeStatusLineTests : IDisposable
         Assert.Equal(Now.AddMinutes(-2), combined.UpdatedAt);
     }
 
-    [Fact]
+    [WindowsFact("The statusline wrapper uses Windows paths and powershell.exe. The Linux plan does not include it.")]
     public async Task WrapperRecordsFeedAndRunsOriginalCommand()
     {
         var dataDir = _dir.File("data");
@@ -202,7 +202,7 @@ public class ClaudeStatusLineTests : IDisposable
         Assert.True(feed["observedAt"]!.GetValue<long>() > 0);
     }
 
-    [Fact]
+    [WindowsFact("The statusline wrapper uses Windows paths and powershell.exe. The Linux plan does not include it.")]
     public async Task WrapperWithoutOriginalPrintsNothing()
     {
         var dataDir = _dir.File("data");

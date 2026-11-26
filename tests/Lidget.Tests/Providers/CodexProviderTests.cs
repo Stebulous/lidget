@@ -252,7 +252,7 @@ public class CodexProviderTests
         Assert.Equal(secondaryMinutes, limits[1].Duration?.TotalMinutes);
     }
 
-    [Fact]
+    [WindowsFact("Tests the Windows layout of the npm shim and codex.exe.")]
     public void LocatorFindsCmdShim()
     {
         using var dir = new TempDirectory();
@@ -262,7 +262,7 @@ public class CodexProviderTests
         Assert.Null(CodexLocator.Find(@"C:\does-not-exist"));
     }
 
-    [Fact]
+    [WindowsFact("Tests the Windows layout of the npm shim and codex.exe.")]
     public void LocatorPrefersNativeBinaryOfNpmInstall()
     {
         using var dir = new TempDirectory();
