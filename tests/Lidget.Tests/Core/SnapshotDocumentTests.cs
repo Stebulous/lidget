@@ -1,0 +1,164 @@
+using System.Text.Json;
+using Lidget.Core.Formatting;
+using Lidget.Core.Models;
+
+namespace Lidget.Tests.Core;
+
+public class SnapshotDocumentTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
+
+    private static readonly (string, string)[] Providers = [(ProviderIds.Claude, "Claude"), (ProviderIds.Codex, "Codex")];
+
+    /// <summary>A 5-hour session with 2 hours passed: an even pace is 40% used.</summary>
+    private static LimitWindow Session(double used) =>
+        new("claude.session", LimitKind.Session, "Session (5h)", used, Now + TimeSpan.FromHours(3), "endpoint", Now)
+        {
+            Duration = LimitWindow.SessionDuration,
+        };
+
+    private static LimitWindow Weekly(double used) =>
+        new("claude.weekly", LimitKind.Weekly, "Weekly", used, Now + TimeSpan.FromDays(2), "endpoint", Now);
+
+    private static ProviderSnapshot Claude(params LimitWindow[] limits) =>
+        new(ProviderIds.Claude, ProviderStatus.Ok, limits, null, Now - TimeSpan.FromMinutes(2)) { PlanName = "Max" };
+
+    private static JsonElement Build(LidgetSettings settings, params ProviderSnapshot[] snapshots)
+    {
+        var json = SnapshotDocument.Build(Providers, snapshots.ToDictionary(s => s.ProviderId), settings, Now).ToJson();
+        return JsonDocument.Parse(json).RootElement;
+    }
+
+    [Fact]
+    public void HasTheSchemaVersionAndTheProvidersInOrder()
+    {
+        var root = Build(new LidgetSettings(), Claude(Session(30)));
+
+        Assert.Equal(1, root.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal("remaining", root.GetProperty("display").GetString());
+        Assert.Equal("bars", root.GetProperty("widgetStyle").GetString());
+        Assert.Equal(["claude", "codex"], root.GetProperty("providers").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
+    }
+
+    [Fact]
+    public void LeavesOutDisabledProviders()
+    {
+        var root = Build(new LidgetSettings { CodexEnabled = false }, Claude(Session(30)));
+
+        Assert.Equal(["claude"], root.GetProperty("providers").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
+    }
+
+    [Fact]
+    public void ShowsAProviderWithoutASnapshotAsLoading()
+    {
+        var codex = Build(new LidgetSettings(), Claude(Session(30))).GetProperty("providers")[1];
+
+        Assert.Equal("stale", codex.GetProperty("status").GetString());
+        Assert.Equal(SnapshotDocument.LoadingMessage, codex.GetProperty("statusMessage").GetString());
+        Assert.True(codex.GetProperty("hasProblem").GetBoolean());
+        Assert.False(codex.GetProperty("widget").GetProperty("hasLimit").GetBoolean());
+        Assert.Equal("–", codex.GetProperty("widget").GetProperty("text").GetString());
+        Assert.Equal(0, codex.GetProperty("limits").GetArrayLength());
+        Assert.Equal(string.Empty, codex.GetProperty("updatedText").GetString());
+    }
+
+    [Theory]
+    [InlineData(UsageDisplay.Remaining, 70, "70% left", 60)]
+    [InlineData(UsageDisplay.Used, 30, "30% used", 40)]
+    public void UsesTheDisplayMode(UsageDisplay display, double percent, string text, double pacePercent)
+    {
+        var limit = Build(new LidgetSettings { UsageDisplay = display }, Claude(Session(30))).GetProperty("providers")[0].GetProperty("limits")[0];
+
+        Assert.Equal(30, limit.GetProperty("usedPercent").GetDouble());
+        Assert.Equal(percent, limit.GetProperty("percent").GetDouble());
+        Assert.Equal(text, limit.GetProperty("text").GetString());
+        Assert.Equal(pacePercent, limit.GetProperty("pace").GetProperty("percent").GetDouble(), 6);
+    }
+
+    [Fact]
+    public void HasTheResetAndThePaceTexts()
+    {
+        var claude = Build(new LidgetSettings(), Claude(Session(60), Weekly(10))).GetProperty("providers")[0];
+        var session = claude.GetProperty("limits")[0];
+        var weekly = claude.GetProperty("limits")[1];
+
+        Assert.Equal("session", session.GetProperty("kind").GetString());
+        Assert.Equal("Resets in 3h 0m", session.GetProperty("resetText").GetString());
+        Assert.Equal("deficit", session.GetProperty("pace").GetProperty("status").GetString());
+        Assert.Equal("20% in deficit · Runs out in 1h 20m", session.GetProperty("pace").GetProperty("text").GetString());
+        Assert.True(session.GetProperty("pace").GetProperty("runsOutBeforeReset").GetBoolean());
+
+        // The weekly window has no length, so it has no pace.
+        Assert.Equal(JsonValueKind.Null, weekly.GetProperty("pace").ValueKind);
+        Assert.Equal("Updated 2 min ago", claude.GetProperty("updatedText").GetString());
+    }
+
+    [Fact]
+    public void ShowsNotStartedForAnUnusedWindowWithoutResetTime()
+    {
+        var limit = Session(0) with { ResetsAt = null };
+
+        var row = Build(new LidgetSettings(), Claude(limit)).GetProperty("providers")[0].GetProperty("limits")[0];
+
+        Assert.Equal("Not started", row.GetProperty("resetText").GetString());
+    }
+
+    [Fact]
+    public void SeverityUsesTheUsedShare()
+    {
+        var root = Build(new LidgetSettings { UsageDisplay = UsageDisplay.Remaining }, Claude(Session(92)));
+
+        Assert.Equal("critical", root.GetProperty("providers")[0].GetProperty("limits")[0].GetProperty("severity").GetString());
+        Assert.Equal("critical", root.GetProperty("providers")[0].GetProperty("widget").GetProperty("severity").GetString());
+    }
+
+    [Fact]
+    public void TheWidgetFollowsTheMetricAndThePaceSetting()
+    {
+        var settings = new LidgetSettings { WidgetMetric = WidgetMetric.Weekly, ShowPaceInTaskbar = false };
+
+        var widget = Build(settings, Claude(Session(60), Weekly(10))).GetProperty("providers")[0].GetProperty("widget");
+
+        Assert.Equal("90%", widget.GetProperty("text").GetString());
+        Assert.Equal(JsonValueKind.Null, widget.GetProperty("pacePercent").ValueKind);
+
+        var tightest = Build(new LidgetSettings(), Claude(Session(60), Weekly(10))).GetProperty("providers")[0].GetProperty("widget");
+        Assert.Equal("40%", tightest.GetProperty("text").GetString());
+        Assert.Equal(60, tightest.GetProperty("pacePercent").GetDouble(), 6);
+    }
+
+    [Fact]
+    public void HasBothRingsForTheRingsStyle()
+    {
+        var claude = Build(new LidgetSettings { WidgetStyle = WidgetStyle.Rings }, Claude(Session(60), Weekly(80))).GetProperty("providers")[0];
+
+        Assert.Equal(40, claude.GetProperty("sessionRing").GetProperty("percent").GetDouble());
+        Assert.Equal(20, claude.GetProperty("weeklyRing").GetProperty("percent").GetDouble());
+        Assert.Equal("warning", claude.GetProperty("weeklyRing").GetProperty("severity").GetString());
+
+        var noWeekly = Build(new LidgetSettings(), Claude(Session(60))).GetProperty("providers")[0];
+        Assert.Equal(JsonValueKind.Null, noWeekly.GetProperty("weeklyRing").ValueKind);
+    }
+
+    [Fact]
+    public void TheTooltipHasALineForEachLimitAndProblem()
+    {
+        var failed = Claude(Session(60)) with { Status = ProviderStatus.RateLimited, StatusMessage = "Claude is limiting requests." };
+
+        var tooltip = Build(new LidgetSettings(), failed).GetProperty("providers")[0].GetProperty("tooltip").GetString();
+
+        Assert.Equal(
+            "Claude Max\nSession (5h): 40% left · Resets in 3h 0m\n    20% in deficit · Runs out in 1h 20m\nClaude is limiting requests.",
+            tooltip);
+    }
+
+    [Fact]
+    public void TheSameInputGivesTheSameJson()
+    {
+        var latest = new Dictionary<string, ProviderSnapshot> { [ProviderIds.Claude] = Claude(Session(30)) };
+
+        Assert.Equal(
+            SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now).ToJson(),
+            SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now).ToJson());
+    }
+}
