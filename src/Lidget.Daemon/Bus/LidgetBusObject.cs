@@ -1,0 +1,204 @@
+using System.Text;
+using Tmds.DBus.Protocol;
+
+namespace Lidget.Daemon.Bus;
+
+/// <summary>
+/// The Lidget object on the session bus: the read-only properties <c>Version</c>, <c>Snapshot</c>, and
+/// <c>Settings</c>, and the methods <c>Refresh</c> and <c>UpdateSettings</c>. A property change sends
+/// <c>PropertiesChanged</c>, so that the widget does not poll.
+/// </summary>
+public sealed class LidgetBusObject : IPathMethodHandler
+{
+    public const string BusName = "io.github.Stebulous.Lidget";
+    public const string ObjectPath = "/io/github/Stebulous/Lidget";
+    public const string InterfaceName = "io.github.Stebulous.Lidget1";
+
+    private const string PropertiesInterface = "org.freedesktop.DBus.Properties";
+
+    private static readonly ReadOnlyMemory<byte> IntrospectXml = Encoding.UTF8.GetBytes(
+        $$"""
+        <interface name="{{InterfaceName}}">
+          <property name="Version" type="s" access="read"/>
+          <property name="Snapshot" type="s" access="read"/>
+          <property name="Settings" type="s" access="read"/>
+          <method name="Refresh"/>
+          <method name="UpdateSettings">
+            <arg name="patch" type="s" direction="in"/>
+            <arg name="error" type="s" direction="out"/>
+          </method>
+        </interface>
+        <interface name="org.freedesktop.DBus.Properties">
+          <method name="Get">
+            <arg name="interface" type="s" direction="in"/>
+            <arg name="name" type="s" direction="in"/>
+            <arg name="value" type="v" direction="out"/>
+          </method>
+          <method name="GetAll">
+            <arg name="interface" type="s" direction="in"/>
+            <arg name="properties" type="a{sv}" direction="out"/>
+          </method>
+          <method name="Set">
+            <arg name="interface" type="s" direction="in"/>
+            <arg name="name" type="s" direction="in"/>
+            <arg name="value" type="v" direction="in"/>
+          </method>
+          <signal name="PropertiesChanged">
+            <arg name="interface" type="s"/>
+            <arg name="changed" type="a{sv}"/>
+            <arg name="invalidated" type="as"/>
+          </signal>
+        </interface>
+        """);
+
+    private readonly DBusConnection _connection;
+    private readonly Func<string, string> _updateSettings;
+    private readonly Action _refresh;
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, string> _properties;
+
+    public LidgetBusObject(DBusConnection connection, string version, Action refresh, Func<string, string> updateSettings)
+    {
+        _connection = connection;
+        _refresh = refresh;
+        _updateSettings = updateSettings;
+        _properties = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Version"] = version,
+            ["Snapshot"] = "{}",
+            ["Settings"] = "{}",
+        };
+    }
+
+    public string Path => ObjectPath;
+
+    public bool HandlesChildPaths => false;
+
+    /// <summary>Sets a property. If the value changed, sends <c>PropertiesChanged</c>.</summary>
+    public void SetProperty(string name, string value)
+    {
+        lock (_lock)
+        {
+            if (_properties.TryGetValue(name, out var old) && old == value)
+            {
+                return;
+            }
+
+            _properties[name] = value;
+        }
+
+        using var writer = _connection.GetMessageWriter();
+        writer.WriteSignalHeader(null, ObjectPath, PropertiesInterface, "PropertiesChanged", "sa{sv}as");
+        writer.WriteString(InterfaceName);
+        var dict = writer.WriteDictionaryStart();
+        writer.WriteDictionaryEntryStart();
+        writer.WriteString(name);
+        writer.WriteVariantString(value);
+        writer.WriteDictionaryEnd(dict);
+        writer.WriteArray(Array.Empty<string>());
+        _connection.TrySendMessage(writer.CreateMessage());
+    }
+
+    public ValueTask HandleMethodAsync(MethodContext context)
+    {
+        var request = context.Request;
+        var member = request.MemberAsString ?? string.Empty;
+
+        if (context.IsDBusIntrospectRequest)
+        {
+            context.ReplyIntrospectXml([IntrospectXml], Array.Empty<string>());
+            return ValueTask.CompletedTask;
+        }
+
+        if (request.InterfaceAsString == PropertiesInterface)
+        {
+            HandleProperties(context, member);
+            return ValueTask.CompletedTask;
+        }
+
+        if (request.InterfaceAsString is InterfaceName or null)
+        {
+            switch (member)
+            {
+                case "Refresh":
+                    _refresh();
+                    using (var writer = context.CreateReplyWriter(null))
+                    {
+                        context.Reply(writer.CreateMessage());
+                    }
+
+                    return ValueTask.CompletedTask;
+                case "UpdateSettings" when request.SignatureAsString == "s":
+                    var patch = request.GetBodyReader().ReadString();
+                    var error = _updateSettings(patch);
+                    using (var writer = context.CreateReplyWriter("s"))
+                    {
+                        writer.WriteString(error);
+                        context.Reply(writer.CreateMessage());
+                    }
+
+                    return ValueTask.CompletedTask;
+            }
+        }
+
+        context.ReplyUnknownMethodError();
+        return ValueTask.CompletedTask;
+    }
+
+    private void HandleProperties(MethodContext context, string member)
+    {
+        var reader = context.Request.GetBodyReader();
+        switch (member)
+        {
+            case "Get":
+            {
+                var iface = reader.ReadString();
+                var name = reader.ReadString();
+                string? value;
+                lock (_lock)
+                {
+                    _properties.TryGetValue(name, out value);
+                }
+
+                if (iface != InterfaceName || value is null)
+                {
+                    context.ReplyError("org.freedesktop.DBus.Error.UnknownProperty", $"No property {name}");
+                    return;
+                }
+
+                using var writer = context.CreateReplyWriter("v");
+                writer.WriteVariantString(value);
+                context.Reply(writer.CreateMessage());
+                return;
+            }
+            case "GetAll":
+            {
+                var iface = reader.ReadString();
+                KeyValuePair<string, string>[] values;
+                lock (_lock)
+                {
+                    values = iface == InterfaceName ? [.. _properties] : [];
+                }
+
+                using var writer = context.CreateReplyWriter("a{sv}");
+                var dict = writer.WriteDictionaryStart();
+                foreach (var (key, value) in values)
+                {
+                    writer.WriteDictionaryEntryStart();
+                    writer.WriteString(key);
+                    writer.WriteVariantString(value);
+                }
+
+                writer.WriteDictionaryEnd(dict);
+                context.Reply(writer.CreateMessage());
+                return;
+            }
+            case "Set":
+                context.ReplyError("org.freedesktop.DBus.Error.PropertyReadOnly", "The Lidget properties are read-only");
+                return;
+            default:
+                context.ReplyUnknownMethodError();
+                return;
+        }
+    }
+}

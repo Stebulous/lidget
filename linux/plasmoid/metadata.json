@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lidget contributors"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Shows the usage limits of Claude and Codex",
+        "Icon": "speedometer",
+        "Id": "io.github.stebulous.lidget",
+        "License": "MIT",
+        "Name": "Lidget",
+        "Version": "0.3.0",
+        "Website": "https://github.com/Stebulous/lidget"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

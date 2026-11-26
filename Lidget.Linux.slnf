@@ -4,6 +4,7 @@
     "projects": [
       "src/Lidget.Core/Lidget.Core.csproj",
       "src/Lidget.Providers/Lidget.Providers.csproj",
+      "src/Lidget.Daemon/Lidget.Daemon.csproj",
       "src/Lidget.StatusLine/Lidget.StatusLine.csproj",
       "tests/Lidget.Tests/Lidget.Tests.csproj"
     ]
