@@ -32,6 +32,31 @@ public sealed class UpdateService(ILogger logger, TimeProvider time) : IAsyncDis
 
     public const string Channel = "linux";
 
+    /// <summary>
+    /// Applies a downloaded update and starts the new version with <c>serve</c>. Returns true when this process must
+    /// stop. The systemd unit has <c>ExitType=cgroup</c>, so the unit stays active while the updater runs.
+    /// </summary>
+    public static bool ApplyPendingUpdate(ILogger logger)
+    {
+        try
+        {
+            var manager = CreateManager();
+            if (!manager.IsInstalled || manager.UpdatePendingRestart is not { } pending)
+            {
+                return false;
+            }
+
+            logger.LogInformation("Installing update {Version}", pending.Version);
+            manager.WaitExitThenApplyUpdates(pending, silent: true, restart: true, restartArgs: ["serve"]);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not install the downloaded update");
+            return false;
+        }
+    }
+
     private static UpdateManager CreateManager()
     {
         var options = new UpdateOptions { ExplicitChannel = Channel };

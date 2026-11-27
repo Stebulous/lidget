@@ -4,19 +4,23 @@ using Lidget.Core;
 using Lidget.Daemon.Bus;
 using Lidget.Daemon.Notifications;
 using Lidget.Daemon.Service;
+using Lidget.Daemon.Setup;
 using Lidget.Daemon.Updates;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using Tmds.DBus.Protocol;
 
-// Velopack must run first: it handles the install and update hooks, and applies a downloaded update.
-Velopack.VelopackApp.Build().Run();
+// Velopack must run first: it handles the install and update hooks. The service applies a downloaded update
+// itself at start (UpdateService.ApplyPendingUpdate), so that the new version starts with the serve command.
+Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
 
 var version = typeof(LidgetService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
 return args switch
 {
     ["serve"] => await ServeAsync(version),
+    ["setup"] => new Installer(SetupPaths.FromEnvironment(), new ProcessCommandRunner(), Console.Out).Setup(Installer.CurrentExecutable(), PlasmoidPackage.Files()),
+    ["remove"] => new Installer(SetupPaths.FromEnvironment(), new ProcessCommandRunner(), Console.Out).Remove(),
     ["--version"] => PrintVersion(version),
     _ => PrintUsage(),
 };
@@ -32,6 +36,8 @@ static int PrintUsage()
     Console.Error.WriteLine("""
         Usage: lidget <command>
 
+          setup       Install the Plasma widget and the lidget.service user unit, and start the service.
+          remove      Stop the service, and remove the unit and the widget. The data folder stays.
           serve       Run the Lidget service. systemd starts it as lidget.service.
           --version   Show the version.
         """);
@@ -43,6 +49,12 @@ static async Task<int> ServeAsync(string version)
     Directory.CreateDirectory(AppInfo.DataDirectory);
     using var loggers = CreateLoggerFactory();
     var logger = loggers.CreateLogger("Lidget");
+
+    // A downloaded update installs now (Linux plan decision L11). Velopack starts the new version with "serve".
+    if (UpdateService.ApplyPendingUpdate(logger))
+    {
+        return 0;
+    }
 
     using var stop = new CancellationTokenSource();
     using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
@@ -79,6 +91,17 @@ static async Task<int> ServeAsync(string version)
 
     logger.LogInformation("Starting {App} {Version}. The data folder is {Folder}.", AppInfo.Name, version, AppInfo.DataDirectory);
     service.Start();
+
+    // After an update, the binary has a new widget. Upgrade the installed widget, but do not install a removed one.
+    _ = Task.Run(() =>
+    {
+        var widgetLog = new StringWriter();
+        new Installer(SetupPaths.FromEnvironment(), new ProcessCommandRunner(), widgetLog).SyncWidget(PlasmoidPackage.Files(), installIfMissing: false);
+        if (widgetLog.ToString().Trim() is { Length: > 0 } text)
+        {
+            logger.LogInformation("{Text}", text);
+        }
+    });
 
     await using var updates = new UpdateService(loggers.CreateLogger<UpdateService>(), TimeProvider.System);
     updates.Start();

@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- lidget setup installs the Plasma widget from these files (Linux plan decision L10). -->
+    <EmbeddedResource Include="..\..\linux\plasmoid\**\*" LogicalName="plasmoid/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Lidget.Core\Lidget.Core.csproj" />
     <ProjectReference Include="..\Lidget.Providers\Lidget.Providers.csproj" />
   </ItemGroup>
