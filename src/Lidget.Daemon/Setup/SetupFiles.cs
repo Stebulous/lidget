@@ -35,6 +35,8 @@ public static class SetupFiles
     /// For an update, the service stops with exit code 75. <c>ExitType=cgroup</c> keeps the unit active while the
     /// Velopack updater replaces the AppImage, and <c>RestartForceExitStatus</c> then starts the new version.
     /// <c>codex app-server</c> stops when its input closes, so a crash leaves no process in the group.
+    /// <c>KillMode=mixed</c> sends the stop signal only to the service. The FUSE process of the AppImage must serve the
+    /// files of the service until it stops, or the service crashes with SIGBUS. It stops itself after the service.
     /// </summary>
     public static string Unit(string executable) => $"""
         [Unit]
@@ -46,6 +48,7 @@ public static class SetupFiles
         [Service]
         Type=exec
         ExitType=cgroup
+        KillMode=mixed
         ExecStart={Quote(executable)} serve
         Restart=on-failure
         RestartSec=10

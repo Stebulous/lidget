@@ -85,6 +85,7 @@ public class InstallerTests
 
         Assert.Contains("ExecStart=/opt/Lidget.AppImage serve", File.ReadAllText(paths.Unit));
         Assert.Contains("ExitType=cgroup", File.ReadAllText(paths.Unit));
+        Assert.Contains("KillMode=mixed", File.ReadAllText(paths.Unit));
         Assert.Contains("RestartForceExitStatus=75", File.ReadAllText(paths.Unit));
         Assert.Contains("SystemdService=lidget.service", File.ReadAllText(paths.DBusService));
         Assert.Contains("NoDisplay=true", File.ReadAllText(paths.DesktopEntry));
