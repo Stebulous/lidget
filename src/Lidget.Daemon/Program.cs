@@ -1,174 +1,115 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using Lidget.Core;
 using Lidget.Daemon.Bus;
+using Lidget.Daemon.Notifications;
+using Lidget.Daemon.Service;
+using Lidget.Daemon.Updates;
+using Microsoft.Extensions.Logging;
+using Serilog;
 using Tmds.DBus.Protocol;
 
-// T-L0.2 spike (docs/plans/linux-plan.md): a service that publishes a fake snapshot over D-Bus.
-// The real host (T-L1.2) replaces the fake source with the refresh scheduler and the providers.
+// Velopack must run first: it handles the install and update hooks, and applies a downloaded update.
+Velopack.VelopackApp.Build().Run();
 
-var version = typeof(LidgetBusObject).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+var version = typeof(LidgetService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 
-if (args is ["status", "--json"])
+return args switch
 {
-    // Fallback measurement: one process start that prints the snapshot and stops.
-    Console.WriteLine(FakeSnapshot.Create(0));
+    ["serve"] => await ServeAsync(version),
+    ["--version"] => PrintVersion(version),
+    _ => PrintUsage(),
+};
+
+static int PrintVersion(string version)
+{
+    Console.WriteLine($"{AppInfo.Name} {version}");
     return 0;
 }
 
-var interval = TimeSpan.FromSeconds(args is ["serve", "--interval", var seconds] ? int.Parse(seconds) : 10);
-
-using var stop = new CancellationTokenSource();
-using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+static int PrintUsage()
 {
-    context.Cancel = true;
-    stop.Cancel();
-});
-using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, context =>
-{
-    context.Cancel = true;
-    stop.Cancel();
-});
+    Console.Error.WriteLine("""
+        Usage: lidget <command>
 
-using var connection = new DBusConnection(DBusAddress.Session ?? throw new InvalidOperationException("No session bus"));
-await connection.ConnectAsync();
-
-var settings = new JsonObject { ["refreshIntervalMinutes"] = 5, ["widgetStyle"] = "Bars" };
-var sequence = 0;
-LidgetBusObject? bus = null;
-
-void Publish()
-{
-    var snapshot = FakeSnapshot.Create(Interlocked.Increment(ref sequence));
-    bus!.SetProperty("Snapshot", snapshot);
-    Log($"Snapshot {sequence} sent");
+          serve       Run the Lidget service. systemd starts it as lidget.service.
+          --version   Show the version.
+        """);
+    return 2;
 }
 
-string UpdateSettings(string patchJson)
+static async Task<int> ServeAsync(string version)
 {
-    if (SpikeSettings.Apply(settings, patchJson) is { } error)
+    Directory.CreateDirectory(AppInfo.DataDirectory);
+    using var loggers = CreateLoggerFactory();
+    var logger = loggers.CreateLogger("Lidget");
+
+    using var stop = new CancellationTokenSource();
+    using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
     {
-        Log($"Settings patch rejected: {error}");
-        return error;
+        context.Cancel = true;
+        stop.Cancel();
+    });
+    using var sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, context =>
+    {
+        context.Cancel = true;
+        stop.Cancel();
+    });
+
+    if (DBusAddress.Session is not { } address)
+    {
+        logger.LogError("There is no D-Bus session bus. Start Lidget in a desktop session.");
+        return 1;
     }
 
-    bus!.SetProperty("Settings", settings.ToJsonString());
-    Log("Settings changed");
-    return string.Empty;
-}
+    using var connection = new DBusConnection(address);
+    await connection.ConnectAsync();
 
-bus = new LidgetBusObject(connection, version, Publish, UpdateSettings);
-bus.SetProperty("Settings", settings.ToJsonString());
-connection.AddMethodHandler(bus);
+    await using var service = new LidgetService(loggers, TimeProvider.System);
+    var bus = new LidgetBusObject(connection, version, service);
+    service.Attach(bus, new DesktopNotifier(connection, loggers.CreateLogger<DesktopNotifier>()));
+    connection.AddMethodHandler(bus);
 
-if (!await connection.TryRequestNameAsync(LidgetBusObject.BusName, RequestNameOptions.None))
-{
-    Log($"Another copy owns {LidgetBusObject.BusName}. This copy stops.");
-    return 1;
-}
-
-Log($"Lidget {version} owns {LidgetBusObject.BusName}. Sending a snapshot every {interval.TotalSeconds:0} s.");
-Publish();
-
-using var timer = new PeriodicTimer(interval);
-try
-{
-    while (await timer.WaitForNextTickAsync(stop.Token))
+    // The bus name replaces the Windows mutex: only one copy can own it.
+    if (!await connection.TryRequestNameAsync(LidgetBusObject.BusName, RequestNameOptions.None))
     {
-        Publish();
+        logger.LogWarning("Another copy of Lidget owns {Name}. This copy stops.", LidgetBusObject.BusName);
+        return 1;
     }
-}
-catch (OperationCanceledException)
-{
-}
 
-Log("Stopping");
-return 0;
+    logger.LogInformation("Starting {App} {Version}. The data folder is {Folder}.", AppInfo.Name, version, AppInfo.DataDirectory);
+    service.Start();
 
-static void Log(string message) => Console.Error.WriteLine($"{DateTimeOffset.Now:HH:mm:ss.fff} {message}");
+    await using var updates = new UpdateService(loggers.CreateLogger<UpdateService>(), TimeProvider.System);
+    updates.Start();
 
-internal static class FakeSnapshot
-{
-    /// <summary>Makes a snapshot that changes with <paramref name="sequence"/>. <c>sentAtMs</c> lets the widget measure the delay.</summary>
-    public static string Create(int sequence)
+    var disconnected = connection.DisconnectedAsync();
+    var finished = await Task.WhenAny(Task.Delay(Timeout.Infinite, stop.Token).ContinueWith(_ => { }, TaskScheduler.Default), disconnected);
+    if (finished == disconnected)
     {
-        var session = 20 + (sequence * 7 % 75);
-        var weekly = 40 + (sequence * 3 % 50);
-        var codex = 10 + (sequence * 5 % 80);
-        var document = new
-        {
-            schemaVersion = 1,
-            sequence,
-            sentAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            providers = new object[]
-            {
-                new
-                {
-                    id = "claude",
-                    name = "Claude",
-                    status = "ok",
-                    limits = new object[]
-                    {
-                        new { id = "session", label = "Session", used = session, text = $"{100 - session}%" },
-                        new { id = "weekly", label = "Weekly", used = weekly, text = $"{100 - weekly}%" },
-                    },
-                },
-                new
-                {
-                    id = "codex",
-                    name = "Codex",
-                    status = "ok",
-                    limits = new object[]
-                    {
-                        new { id = "session", label = "Session", used = codex, text = $"{100 - codex}%" },
-                    },
-                },
-            },
-        };
-        return JsonSerializer.Serialize(document);
+        logger.LogWarning("The session bus closed. Lidget stops.");
     }
+
+    logger.LogInformation("Stopping");
+    return 0;
 }
 
-internal static class SpikeSettings
+static ILoggerFactory CreateLoggerFactory()
 {
-    /// <summary>Merges a JSON patch into the settings. Returns an error message, or null on success.</summary>
-    public static string? Apply(JsonObject settings, string patchJson)
-    {
-        JsonObject? patch;
-        try
-        {
-            patch = JsonNode.Parse(patchJson) as JsonObject;
-        }
-        catch (JsonException ex)
-        {
-            return $"The patch is not valid JSON: {ex.Message}";
-        }
+    var serilog = new LoggerConfiguration()
+        .MinimumLevel.Is(Environment.GetEnvironmentVariable("LIDGET_DEBUG_LOG") == "1"
+            ? Serilog.Events.LogEventLevel.Debug
+            : Serilog.Events.LogEventLevel.Information)
+        .WriteTo.File(
+            Path.Combine(AppInfo.DataDirectory, "logs", "lidget-.log"),
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 7)
 
-        if (patch is null)
-        {
-            return "The patch must be a JSON object";
-        }
+        // systemd sends standard error to the journal, which adds the time.
+        .WriteTo.Console(
+            outputTemplate: "{Level:u3} {SourceContext}: {Message:lj}{NewLine}{Exception}",
+            standardErrorFromLevel: Serilog.Events.LogEventLevel.Verbose)
+        .CreateLogger();
 
-        foreach (var (key, value) in patch)
-        {
-            switch (key)
-            {
-                case "refreshIntervalMinutes" when value is JsonValue v && v.TryGetValue<int>(out var minutes) && minutes is >= 1 and <= 60:
-                case "widgetStyle" when value is JsonValue s && s.TryGetValue<string>(out var style) && style is "Bars" or "Rings":
-                    break;
-                case "refreshIntervalMinutes" or "widgetStyle":
-                    return $"The value of {key} is not valid";
-                default:
-                    return $"Unknown setting {key}";
-            }
-        }
-
-        foreach (var (key, value) in patch)
-        {
-            settings[key] = value?.DeepClone();
-        }
-
-        return null;
-    }
+    return LoggerFactory.Create(builder => builder.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Debug).AddSerilog(serilog, dispose: true));
 }

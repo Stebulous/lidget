@@ -1,0 +1,61 @@
+using System.Collections.Concurrent;
+using Lidget.Core.Notifications;
+using Microsoft.Extensions.Logging;
+using Tmds.DBus.Protocol;
+
+namespace Lidget.Daemon.Notifications;
+
+/// <summary>
+/// Shows a <see cref="UsageNotification"/> with <c>org.freedesktop.Notifications</c>, which KDE Plasma shows as a
+/// notification. A new notification with the same tag replaces the old one, as on Windows.
+/// </summary>
+public sealed class DesktopNotifier(DBusConnection connection, ILogger<DesktopNotifier> logger)
+{
+    /// <summary>The name of the desktop file that <c>lidget setup</c> writes. KDE groups the notifications under it.</summary>
+    public const string DesktopEntry = "io.github.Stebulous.Lidget";
+
+    public const string Icon = "speedometer";
+
+    private readonly ConcurrentDictionary<string, uint> _ids = new(StringComparer.Ordinal);
+
+    public void Show(UsageNotification notification) => _ = ShowAsync(notification);
+
+    public async Task ShowAsync(UsageNotification notification)
+    {
+        try
+        {
+            var replaces = _ids.GetValueOrDefault(notification.Tag);
+            var id = await connection.CallMethodAsync(CreateMessage(notification, replaces), (message, _) => message.GetBodyReader().ReadUInt32()).ConfigureAwait(false);
+            _ids[notification.Tag] = id;
+            logger.LogInformation("Showed the notification {Tag}", notification.Tag);
+        }
+        catch (Exception ex) when (ex is DBusErrorReplyException or DBusConnectionClosedException or DBusConnectionException)
+        {
+            logger.LogWarning("Could not show the notification {Tag}: {Message}", notification.Tag, ex.Message);
+        }
+    }
+
+    private MessageBuffer CreateMessage(UsageNotification notification, uint replaces)
+    {
+        using var writer = connection.GetMessageWriter();
+        writer.WriteMethodCallHeader(
+            destination: "org.freedesktop.Notifications",
+            path: "/org/freedesktop/Notifications",
+            @interface: "org.freedesktop.Notifications",
+            member: "Notify",
+            signature: "susssasa{sv}i");
+        writer.WriteString(Lidget.Core.AppInfo.Name);
+        writer.WriteUInt32(replaces);
+        writer.WriteString(Icon);
+        writer.WriteString(notification.Title);
+        writer.WriteString(notification.Body);
+        writer.WriteArray(Array.Empty<string>());
+        var hints = writer.WriteDictionaryStart();
+        writer.WriteDictionaryEntryStart();
+        writer.WriteString("desktop-entry");
+        writer.WriteVariantString(DesktopEntry);
+        writer.WriteDictionaryEnd(hints);
+        writer.WriteInt32(-1);
+        return writer.CreateMessage();
+    }
+}

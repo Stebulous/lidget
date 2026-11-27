@@ -3,10 +3,23 @@ using Tmds.DBus.Protocol;
 
 namespace Lidget.Daemon.Bus;
 
+/// <summary>The methods that the Lidget object gives to the widget.</summary>
+public interface ILidgetBusHandler
+{
+    /// <summary>Refreshes each enabled provider that is not in rate-limit backoff.</summary>
+    void Refresh();
+
+    /// <summary>Refreshes each provider whose data is older than 60 seconds, as when the Windows flyout opens.</summary>
+    void RefreshIfStale();
+
+    /// <summary>Applies a settings change. Returns an error text, or an empty string on success.</summary>
+    string UpdateSettings(string patchJson);
+}
+
 /// <summary>
-/// The Lidget object on the session bus: the read-only properties <c>Version</c>, <c>Snapshot</c>, and
-/// <c>Settings</c>, and the methods <c>Refresh</c> and <c>UpdateSettings</c>. A property change sends
-/// <c>PropertiesChanged</c>, so that the widget does not poll.
+/// The Lidget object on the session bus (Linux plan decision L8): the read-only properties <c>Version</c>,
+/// <c>Snapshot</c>, and <c>Settings</c>, and the methods <c>Refresh</c>, <c>RefreshIfStale</c>, and
+/// <c>UpdateSettings</c>. A property change sends <c>PropertiesChanged</c>, so that the widget does not poll.
 /// </summary>
 public sealed class LidgetBusObject : IPathMethodHandler
 {
@@ -23,6 +36,7 @@ public sealed class LidgetBusObject : IPathMethodHandler
           <property name="Snapshot" type="s" access="read"/>
           <property name="Settings" type="s" access="read"/>
           <method name="Refresh"/>
+          <method name="RefreshIfStale"/>
           <method name="UpdateSettings">
             <arg name="patch" type="s" direction="in"/>
             <arg name="error" type="s" direction="out"/>
@@ -52,16 +66,14 @@ public sealed class LidgetBusObject : IPathMethodHandler
         """);
 
     private readonly DBusConnection _connection;
-    private readonly Func<string, string> _updateSettings;
-    private readonly Action _refresh;
+    private readonly ILidgetBusHandler _handler;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, string> _properties;
 
-    public LidgetBusObject(DBusConnection connection, string version, Action refresh, Func<string, string> updateSettings)
+    public LidgetBusObject(DBusConnection connection, string version, ILidgetBusHandler handler)
     {
         _connection = connection;
-        _refresh = refresh;
-        _updateSettings = updateSettings;
+        _handler = handler;
         _properties = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Version"] = version,
@@ -120,8 +132,16 @@ public sealed class LidgetBusObject : IPathMethodHandler
         {
             switch (member)
             {
-                case "Refresh":
-                    _refresh();
+                case "Refresh" or "RefreshIfStale":
+                    if (member == "Refresh")
+                    {
+                        _handler.Refresh();
+                    }
+                    else
+                    {
+                        _handler.RefreshIfStale();
+                    }
+
                     using (var writer = context.CreateReplyWriter(null))
                     {
                         context.Reply(writer.CreateMessage());
@@ -130,7 +150,7 @@ public sealed class LidgetBusObject : IPathMethodHandler
                     return ValueTask.CompletedTask;
                 case "UpdateSettings" when request.SignatureAsString == "s":
                     var patch = request.GetBodyReader().ReadString();
-                    var error = _updateSettings(patch);
+                    var error = _handler.UpdateSettings(patch);
                     using (var writer = context.CreateReplyWriter("s"))
                     {
                         writer.WriteString(error);

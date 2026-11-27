@@ -1,0 +1,255 @@
+using Lidget.Core;
+using Lidget.Core.Formatting;
+using Lidget.Core.Models;
+using Lidget.Core.Notifications;
+using Lidget.Core.Providers;
+using Lidget.Core.Refresh;
+using Lidget.Core.Resets;
+using Lidget.Core.Storage;
+using Lidget.Daemon.Bus;
+using Lidget.Daemon.Notifications;
+using Lidget.Providers;
+using Lidget.Providers.Claude;
+using Lidget.Providers.Codex;
+using Microsoft.Extensions.Logging;
+
+namespace Lidget.Daemon.Service;
+
+/// <summary>
+/// The Linux host of the providers (Linux plan task T-L1.2). It creates the same objects as <c>App.xaml.cs</c> on
+/// Windows, without the views, the cost tracker, the statusline feed, and the reset redemption. It publishes the
+/// <see cref="SnapshotDocument"/> and the settings on the bus.
+/// </summary>
+public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
+{
+    /// <summary>The countdowns and the pace change with time, so the snapshot is built again at this interval.</summary>
+    public static readonly TimeSpan RebuildInterval = TimeSpan.FromSeconds(60);
+
+    /// <summary>A refresh when the popup opens reads only data that is older than this (plan decision D23).</summary>
+    public static readonly TimeSpan StaleAge = TimeSpan.FromSeconds(60);
+
+    private readonly ILoggerFactory _loggers;
+    private readonly ILogger _logger;
+    private readonly TimeProvider _time;
+    private readonly HttpClient _http;
+    private readonly SettingsStore _settings;
+    private readonly ClaudeT3CodeSource _t3CodeSource;
+    private readonly IUsageProvider[] _providers;
+    private readonly RefreshScheduler _scheduler;
+    private readonly HistoryStore _history;
+    private readonly Lock _publishGate = new();
+    private readonly CancellationTokenSource _stopping = new();
+    private LidgetBusObject? _bus;
+    private DesktopNotifier? _notifier;
+    private Task? _rebuildLoop;
+    private bool _t3CodeWatching;
+
+    public LidgetService(ILoggerFactory loggers, TimeProvider time)
+    {
+        _loggers = loggers;
+        _logger = loggers.CreateLogger("Lidget");
+        _time = time;
+        Directory.CreateDirectory(AppInfo.DataDirectory);
+
+        _settings = SettingsStore.CreateDefault();
+        _http = LidgetHttp.Create();
+        _t3CodeSource = new ClaudeT3CodeSource(ClaudeT3CodeSource.DefaultDirectory, time);
+
+        var claude = new ClaudeProvider(
+            new ClaudeCredentialStore(_http, time, loggers.CreateLogger<ClaudeCredentialStore>()),
+            new ClaudeUsageClient(_http, time, ClaudeCodeUsageCache.DefaultPath),
+            time,
+            loggers.CreateLogger<ClaudeProvider>(),
+            [new ClaudeLimitFeed(_t3CodeSource, () => _settings.Current.ClaudeT3CodeFeed)],
+            new ClaudeCodeUsageCache(ClaudeCodeUsageCache.DefaultPath, time),
+            Path.Combine(AppInfo.DataDirectory, ClaudeProvider.WaitFileName),
+            Path.Combine(AppInfo.DataDirectory, ClaudeProvider.ResetsFileName),
+            new ClaudeResetClient(_http, ClaudeCodeUsageCache.DefaultPath));
+        _providers = [claude, CodexProvider.CreateDefault(time, loggers)];
+
+        _scheduler = new RefreshScheduler(_providers, () => _settings.Current, time, loggers.CreateLogger<RefreshScheduler>());
+
+        _history = HistoryStore.CreateDefault();
+        var recorder = new HistoryRecorder(_history, () => _settings.Current, time, loggers.CreateLogger<HistoryRecorder>());
+        _scheduler.SnapshotPublished += (_, snapshot) => recorder.Record(snapshot);
+
+        var thresholds = new ThresholdEvaluator(
+            ThresholdEvaluator.DefaultStatePath,
+            () => _settings.Current,
+            DisplayName,
+            time,
+            loggers.CreateLogger<ThresholdEvaluator>());
+        _scheduler.SnapshotPublished += (_, snapshot) => Notify(thresholds.Evaluate(snapshot));
+
+        // The reset history and the expiry warnings (plan decision L4). The widget does not show or redeem resets.
+        var resetTracker = new ResetTracker(_history, time, loggers.CreateLogger<ResetTracker>());
+        _scheduler.SnapshotPublished += (_, snapshot) => resetTracker.Apply(snapshot);
+        var resetWarnings = new ResetExpiryEvaluator(
+            ResetExpiryEvaluator.DefaultStatePath,
+            () => _settings.Current,
+            DisplayName,
+            time,
+            loggers.CreateLogger<ResetExpiryEvaluator>());
+        _scheduler.SnapshotPublished += (_, snapshot) => Notify(resetWarnings.Evaluate(snapshot));
+
+        _scheduler.SnapshotPublished += (_, _) => PublishSnapshot();
+        _settings.Changed += (_, settings) => OnSettingsChanged(settings);
+    }
+
+    /// <summary>Connects the service to the bus object and the notifications. Call before <see cref="Start"/>.</summary>
+    public void Attach(LidgetBusObject bus, DesktopNotifier notifier)
+    {
+        _bus = bus;
+        _notifier = notifier;
+        bus.SetProperty("Settings", SettingsPatch.ToJson(_settings.Current));
+        PublishSnapshot();
+    }
+
+    public void Start()
+    {
+        SyncT3CodeFeed(_settings.Current);
+        _scheduler.Start();
+        _rebuildLoop = Task.Run(() => RebuildLoopAsync(_stopping.Token));
+    }
+
+    public void Refresh() => _ = RunAsync(_scheduler.RefreshNowAsync(), "refresh");
+
+    public void RefreshIfStale() => _ = RunAsync(_scheduler.RefreshStaleAsync(StaleAge), "refresh of old data");
+
+    public string UpdateSettings(string patchJson)
+    {
+        var (settings, error) = SettingsPatch.Apply(_settings.Current, patchJson);
+        if (settings is null)
+        {
+            _logger.LogInformation("Rejected a settings change: {Error}", error);
+            return error!;
+        }
+
+        try
+        {
+            _settings.Save(settings);
+        }
+        catch (IOException ex)
+        {
+            _logger.LogWarning(ex, "Could not save the settings");
+            return "Could not save the settings. See the Lidget log.";
+        }
+
+        _logger.LogInformation("Settings changed");
+        return string.Empty;
+    }
+
+    private string DisplayName(string providerId) => _providers.FirstOrDefault(p => p.Id == providerId)?.DisplayName ?? providerId;
+
+    private void Notify(IReadOnlyList<UsageNotification> notifications)
+    {
+        foreach (var notification in notifications)
+        {
+            _notifier?.Show(notification);
+        }
+    }
+
+    private void OnSettingsChanged(LidgetSettings settings)
+    {
+        _bus?.SetProperty("Settings", SettingsPatch.ToJson(settings));
+        SyncT3CodeFeed(settings);
+        PublishSnapshot();
+    }
+
+    private void SyncT3CodeFeed(LidgetSettings settings)
+    {
+        lock (_publishGate)
+        {
+            if (settings.ClaudeT3CodeFeed == _t3CodeWatching)
+            {
+                return;
+            }
+
+            _t3CodeWatching = settings.ClaudeT3CodeFeed;
+        }
+
+        if (settings.ClaudeT3CodeFeed)
+        {
+            _t3CodeSource.StartWatching();
+        }
+        else
+        {
+            _t3CodeSource.StopWatching();
+        }
+    }
+
+    /// <summary>Builds the snapshot document. The bus object sends a change only when the JSON is different.</summary>
+    private void PublishSnapshot()
+    {
+        if (_bus is null)
+        {
+            return;
+        }
+
+        lock (_publishGate)
+        {
+            var document = SnapshotDocument.Build(
+                _providers.Select(p => (p.Id, p.DisplayName)),
+                _scheduler.Latest,
+                _settings.Current,
+                _time.GetUtcNow());
+            _bus.SetProperty("Snapshot", document.ToJson());
+        }
+    }
+
+    private async Task RebuildLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(RebuildInterval, _time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            {
+                PublishSnapshot();
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task RunAsync(Task task, string what)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "The {What} failed", what);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stopping.CancelAsync().ConfigureAwait(false);
+        if (_rebuildLoop is not null)
+        {
+            await _rebuildLoop.ConfigureAwait(false);
+        }
+
+        try
+        {
+            await _scheduler.DisposeAsync().ConfigureAwait(false);
+
+            // The Codex provider stops the codex app-server process tree.
+            foreach (var provider in _providers)
+            {
+                await provider.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error while stopping providers");
+        }
+
+        _t3CodeSource.Dispose();
+        _history.Dispose();
+        _http.Dispose();
+        _stopping.Dispose();
+    }
+}
