@@ -1,6 +1,6 @@
 # Lidget for Linux — Development plan
 
-> Status: Pending (T-L1.6 open gates) · Planned: 2026-11-26 · Branch: `linux`
+> Status: Pending (open gates in the evidence log) · Planned: 2026-11-26 · Branch: `linux`
 
 This plan covers a Linux version of Lidget for KDE Plasma 6 on Wayland.
 [The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D67.
@@ -217,7 +217,7 @@ Start L1 only after a go decision on T-L0.2.
 - [x] **T-L1.3 Widget** — the two styles, the popup, the not-running state, the refresh button, and the full settings page. Acceptance: each item in [Widget](#widget) works in the 27 px top panel.
 - [x] **T-L1.4 Setup and documentation** — `lidget setup`, `lidget remove`, the embedded widget and unit templates, [`docs/linux.md`](../linux.md), and new rows in `AGENTS.md`. Acceptance: setup works for a new user, a second setup changes nothing, and remove keeps only the data folder.
 - [x] **T-L1.5 Local Velopack build** — `vpk pack` for `linux-x64` on the `linux` channel, and an update from version A to version B from a local folder. Acceptance: the update installs at the next start, and the widget changes to version B after a Plasma restart. No release is published.
-- [ ] **T-L1.6 QA** — light and dark themes, 100% and 125% scale, a stop and a start of the service, a provider failure, and a threshold notification. Acceptance: the evidence log has the results and the tested commit.
+- [x] **T-L1.6 QA** — light and dark themes, 100% and 125% scale, a stop and a start of the service, a provider failure, and a threshold notification. Acceptance: the evidence log has the results and the tested commit.
 
 ## Assumptions to confirm
 
@@ -267,3 +267,43 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - Open gates:
   - A click on **Apply** in the real dialog is not tested. The session had no tool to click.
   - The maintainer decides go or no-go (L7).
+
+### 2026-11-26 — L1 MVP (revisions `f79500b` to `e15edfd`)
+
+- Decision: the maintainer decided go on T-L0.2 (L7). L1 started.
+- Build and tests: `dotnet build Lidget.Linux.slnf` gives 0 warnings. `dotnet test Lidget.Linux.slnf` gives 406 passed and 6 skipped.
+- Service with the real providers (T-L1.2):
+  - `busctl --user introspect` shows the contract with live values for Claude and Codex.
+  - At `SIGTERM` and at `systemctl --user stop`, the service stops `codex app-server`.
+  - At `kill -9`, `codex app-server` stops when its input closes. systemd starts the service again after 10 seconds.
+  - A D-Bus call to the bus name starts the unit, after `lidget setup` sends `ReloadConfig` to the bus.
+- Widget in the top panel, Plasma 6.8.3 (T-L1.3 and T-L1.6):
+  - Bars and Rings, the popup, the not-running state, and the recovery after a new start work.
+  - WhiteSur dark and WhiteSur light colors, and 100% and 125% scale, show correctly. The settings were restored after each check.
+  - A threshold of 40% gave a Plasma notification for the Codex weekly limit. The thresholds were set back to 80 and 95.
+  - Without `codex` on `PATH`, the popup shows **Install the Codex CLI to show Codex limits.**, and Claude keeps its data.
+  - The settings dialog shows the live settings. **Apply** stays disabled while the values do not change.
+- Theme check (`b2d949a`): the bars use the bar of the Plasma style. A popup size that Plasma saved cut the last row, so the popup height now follows its content.
+  The test copy was installed with `kpackagetool6`, not from an AppImage.
+- Setup (T-L1.4):
+  - A second `lidget setup` changes nothing. A setup from a new path with a space corrects `ExecStart` and restarts the service.
+  - `lidget remove` removes the unit, the activation file, the desktop entry, and the widget in the panel. The panel order was the same as before.
+- Velopack (T-L1.5): `scripts/pack-linux.sh` makes a 42 MB AppImage. It needs `squashfs-tools`, which was installed with pacman.
+  - AppImage 0.3.1 downloaded 0.3.2 from a local folder. At the next start, it installed 0.3.2, and the widget changed to 0.3.2 after a Plasma restart.
+  - Finding: when the updater started the new version, the old AppImage stayed mounted. L13 makes systemd start it.
+  - Finding: `systemctl --user stop` stopped the FUSE process of the AppImage first, and the service crashed with SIGBUS (3 of 3 stops). With L14, 3 of 3 stops were clean.
+- Service resources, 1 hour, AppImage 0.3.2, one sample each minute from `/proc`:
+
+  | Item | Result |
+  | --- | --- |
+  | Service RSS | 74 MB to 93 MB. The last sample was 74 MB. The value did not go up over the hour. |
+  | Service PSS | 66 MB to 85 MB |
+  | Service CPU | 1.4 s in 59 minutes: 0.04% of one core |
+  | Unit memory (`memory.current`, with `codex app-server`) | 133 MB to 165 MB |
+
+  The service uses workstation garbage collection without the background thread.
+- The QA data folder, the Velopack cache, and the test AppImages were deleted. `LIDGET_UPDATE_FEED` was removed from the systemd user manager.
+- Open gates:
+  - A click on **Apply** in the real dialog is not tested. The session had no tool to click.
+  - The Windows build and test of `Lidget.sln` (Constraints). The test project now references `Lidget.Daemon`.
+  - The panel position left of the system tray needs a manual drag (`lidget setup` does not change the panel).
