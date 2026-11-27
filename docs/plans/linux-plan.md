@@ -1,6 +1,6 @@
 # Lidget for Linux — Development plan
 
-> Status: Pending (go or no-go on T-L0.2) · Planned: 2026-11-26 · Branch: `linux`
+> Status: Pending (T-L1.6 open gates) · Planned: 2026-11-26 · Branch: `linux`
 
 This plan covers a Linux version of Lidget for KDE Plasma 6 on Wayland.
 [The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D67.
@@ -59,6 +59,10 @@ The MVP is complete when these items are true:
 | L9 | Approach | The service makes the display text in C#, with `UsageFormat` and `UsagePace`. QML only shows it. | `AGENTS.md` keeps rules that tests can cover out of the UI. | agent |
 | L10 | Packaging | One self-installing binary: `lidget setup` and `lidget remove` write to `~/.local` without root. Velopack packs it as an AppImage on the `linux` channel. | The service and the widget update together. The Windows release pipeline and the package ID `Lidget` stay. | user |
 | L11 | Packaging | Updates work as on Windows: a check 24 hours apart, a background download, and the install at the next start of the service. | Same behavior and same code pattern as `UpdateService`. | agent |
+| L12 | Approach | The contract adds `RefreshIfStale()`. The widget calls it when the popup opens. | The Windows flyout reads data that is older than 60 seconds when it opens (D23). The Linux version keeps the same request rule. | agent |
+| L13 | Packaging | For an update, the service gives the package to the Velopack updater and stops with exit code 75. The unit has `ExitType=cgroup` and `RestartForceExitStatus=75`, so systemd starts the new AppImage. | A copy that the updater starts keeps the old AppImage mounted (evidence 2026-11-26). A copy that systemd starts does not. | agent |
+| L14 | Packaging | The unit has `KillMode=mixed`. | With the default mode, a stop also stops the FUSE process of the AppImage, and the service crashes with SIGBUS (evidence 2026-11-26). | agent |
+| L15 | Packaging | The binary writes its own version into the embedded `metadata.json` of the widget. | The widget warns when its version and the service version are different. One version source prevents a false warning. | agent |
 
 ## Constraints
 
@@ -117,6 +121,7 @@ Properties (read-only, sent with PropertiesChanged):
 
 Methods:
   Refresh()                    -> ()
+  RefreshIfStale()             -> ()          refresh data older than 60 seconds (L12)
   UpdateSettings(s patchJson)  -> (s error)   empty string on success
 ```
 
@@ -150,11 +155,14 @@ The widget is in `linux/plasmoid/`, with the ID `io.github.stebulous.lidget`.
 
 - `lidget setup` installs the widget from the binary with `kpackagetool6`.
 - It writes `~/.config/systemd/user/lidget.service`. `ExecStart` is `$APPIMAGE`, or the binary path outside an AppImage.
-- It writes the D-Bus activation file in `~/.local/share/dbus-1/services/`, and enables and starts the service.
+- It writes the D-Bus activation file in `~/.local/share/dbus-1/services/`, and tells the session bus to read it again with `ReloadConfig`.
+- It writes a hidden desktop entry, so that the Plasma notification settings show Lidget. It enables and starts the service.
 - A second `lidget setup` changes nothing. If the AppImage moved, it corrects `ExecStart`.
 - `lidget remove` stops and disables the service, and removes the unit, the activation file, and the widget. It keeps the data folder.
 - At start, the service compares the widget in the binary with the installed widget. If they are different, it upgrades the installed widget.
-- The unit uses `Restart=on-failure`. A crash starts the service again. A stop or an update exit does not.
+- The unit uses `Restart=on-failure`. A crash starts the service again. A stop does not.
+- An update exit (code 75) starts the service again after the updater is done (L13). The stop signal goes only to the service (L14).
+- `lidget setup` does not put the widget in a panel. A scripted panel order takes effect only after a Plasma restart.
 
 Alternatives that the maintainer did not select:
 
@@ -181,7 +189,7 @@ Outcome: the core builds and tests on Linux, and the spike numbers are in the [e
   - Acceptance: the build passes. Each test passes, or has a Linux skip with a reason.
   - Execution skill: lean-build.
 
-- [ ] **T-L0.2 Spike: D-Bus link**
+- [x] **T-L0.2 Spike: D-Bus link**
   - Objective: prove that the widget gets service changes over D-Bus, and measure the cost.
   - Touches: `src/Lidget.Daemon`, `linux/plasmoid/`, the evidence log.
   - Depends on: T-L0.1.
@@ -204,11 +212,11 @@ Outcome: the core builds and tests on Linux, and the spike numbers are in the [e
 Outcome: the MVP in the [Summary](#summary) works on the target system.
 Start L1 only after a go decision on T-L0.2.
 
-- [ ] **T-L1.1 Snapshot document and settings patch** — `Lidget.Core` builds the `Snapshot` JSON and checks a settings patch. Acceptance: tests cover the JSON shape, Used and Remaining, the pace, an unknown key, and a value out of range.
-- [ ] **T-L1.2 Service** — the full host, the D-Bus object, the notifications, the 60-second rebuild, and the Codex process stop. Acceptance: `busctl --user introspect` shows the contract with live values. No `codex` process stays after `systemctl --user stop` or `kill -9`.
-- [ ] **T-L1.3 Widget** — the two styles, the popup, the not-running state, the refresh button, and the full settings page. Acceptance: each item in [Widget](#widget) works in the 27 px top panel.
-- [ ] **T-L1.4 Setup and documentation** — `lidget setup`, `lidget remove`, the embedded widget and unit templates, `docs/linux.md`, and new rows in `AGENTS.md`. Acceptance: setup works for a new user, a second setup changes nothing, and remove keeps only the data folder.
-- [ ] **T-L1.5 Local Velopack build** — `vpk pack` for `linux-x64` on the `linux` channel, and an update from version A to version B from a local folder. Acceptance: the update installs at the next start, and the widget changes to version B after a Plasma restart. No release is published.
+- [x] **T-L1.1 Snapshot document and settings patch** — `Lidget.Core` builds the `Snapshot` JSON and checks a settings patch. Acceptance: tests cover the JSON shape, Used and Remaining, the pace, an unknown key, and a value out of range.
+- [x] **T-L1.2 Service** — the full host, the D-Bus object, the notifications, the 60-second rebuild, and the Codex process stop. Acceptance: `busctl --user introspect` shows the contract with live values. No `codex` process stays after `systemctl --user stop` or `kill -9`.
+- [x] **T-L1.3 Widget** — the two styles, the popup, the not-running state, the refresh button, and the full settings page. Acceptance: each item in [Widget](#widget) works in the 27 px top panel.
+- [x] **T-L1.4 Setup and documentation** — `lidget setup`, `lidget remove`, the embedded widget and unit templates, [`docs/linux.md`](../linux.md), and new rows in `AGENTS.md`. Acceptance: setup works for a new user, a second setup changes nothing, and remove keeps only the data folder.
+- [x] **T-L1.5 Local Velopack build** — `vpk pack` for `linux-x64` on the `linux` channel, and an update from version A to version B from a local folder. Acceptance: the update installs at the next start, and the widget changes to version B after a Plasma restart. No release is published.
 - [ ] **T-L1.6 QA** — light and dark themes, 100% and 125% scale, a stop and a start of the service, a provider failure, and a threshold notification. Acceptance: the evidence log has the results and the tested commit.
 
 ## Assumptions to confirm

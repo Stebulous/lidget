@@ -65,6 +65,9 @@ Do not change the words of this text:
 | Data folder | `%LOCALAPPDATA%\LidgetData`. It keeps settings, history, caches, and logs. |
 | Install folder | `%LOCALAPPDATA%\Lidget`. Velopack owns it and deletes it at uninstall. |
 | Snapshot | The result of one provider refresh: the status, the limits, and the time. |
+| Service | `lidget serve`, the Linux process that runs the providers. systemd starts it as `lidget.service`. |
+| Plasma widget | The Lidget element in a KDE Plasma panel on Linux. It shows the data of the service. |
+| Popup | The Plasma window that opens when you click the Plasma widget. It has the same role as the flyout. |
 | Banked reset | A reset that a provider gives to an account. It resets the session limit, the weekly limit, or both, and it has an expiry time. |
 | Redeem | To use a banked reset. The provider then resets the limits that the reset covers. |
 

@@ -10,6 +10,7 @@ The guides describe the current `main` branch.
 | --- | --- |
 | [User guide](user-guide.md) | Install Lidget, read the widget and the flyout, change settings, and correct common problems |
 | [Data sources and files](data-sources.md) | See what Lidget reads, what it writes, and when it sends requests |
+| [Lidget for Linux](linux.md) | Install the Linux service and the Plasma widget, change settings, and build on Linux |
 
 ## Change Lidget
 
@@ -36,6 +37,7 @@ Each fact has one owner page. Other pages link to it:
 | Fact | Owner |
 | --- | --- |
 | Settings, notifications, and troubleshooting | [User guide](user-guide.md) |
+| The Linux service, the Plasma widget, and Linux commands | [Lidget for Linux](linux.md) |
 | Sources, requests, and written files | [Data sources and files](data-sources.md) |
 | Commands and environment variables | [Development](development.md) |
 | Release steps | [Release Lidget](releasing.md) |

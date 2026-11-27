@@ -11,7 +11,9 @@ This page describes the projects of Lidget, their dependencies, and the flow of 
 | `src/Lidget.Providers` | The Claude and Codex providers, their feeds, and their session log scanners. No WPF. | `Lidget.Core` |
 | `src/Lidget.App` | The WPF app: the taskbar host, the views, the view models, notifications, start-with-Windows, and updates. | `Lidget.Core`, `Lidget.Providers` |
 | `src/Lidget.StatusLine` | `lidget-statusline.exe`, the NativeAOT wrapper for the Claude Code statusline command. | Two linked files from `Lidget.Core`: `AppInfo.cs` and `StatusLineFiles.cs`. Keep them free of other dependencies. |
-| `tests/Lidget.Tests` | xUnit tests for `Lidget.Core`, `Lidget.Providers`, and the wrapper. | All projects except `Lidget.App` |
+| `src/Lidget.Daemon` | `lidget`, the Linux service: the D-Bus object, the notifications, `setup` and `remove`, and updates. | `Lidget.Core`, `Lidget.Providers` |
+| `linux/plasmoid` | The Plasma widget. `Lidget.Daemon` embeds it. | The D-Bus contract of the service |
+| `tests/Lidget.Tests` | xUnit tests for `Lidget.Core`, `Lidget.Providers`, `Lidget.Daemon`, and the wrapper. | All projects except `Lidget.App` |
 
 Keep logic out of `Lidget.App` when a test can cover it.
 `Lidget.Core/AppInfo.cs` holds the name, the package ID, and the data folder. Do not change the package ID `Lidget`: installed copies update only from releases with the same ID.
@@ -102,6 +104,21 @@ It computes the position in physical pixels, left of the system tray.
 - Explorer can destroy the child window without a WPF `Closed` event. A 2-second timer checks the window handle and embeds again.
 
 Do not copy code from FluentFlyout (GPL-3.0). Lidget uses the same technique with code written for Lidget.
+
+## Linux service
+
+`LidgetService` in `src/Lidget.Daemon` creates the same objects as `App.xaml.cs`, without the views.
+It does not start the cost tracker, the statusline feed, or the reset redemption.
+[Lidget for Linux](linux.md) describes the service and the widget for users.
+
+- `LidgetBusObject` gives the properties `Version`, `Snapshot`, and `Settings`, and the methods `Refresh`, `RefreshIfStale`, and `UpdateSettings`.
+  It sends `PropertiesChanged` only when a value changes.
+- `SnapshotDocument` in `Lidget.Core` makes the `Snapshot` JSON, with the display text of each limit.
+  The service builds it again for each snapshot, each settings change, and each minute.
+- `SettingsPatch` in `Lidget.Core` checks a settings change from the widget, and rejects a change with an unknown key or a wrong value.
+- `DesktopNotifier` shows notifications through `org.freedesktop.Notifications`.
+- The bus name replaces the Windows mutex. A second copy cannot own the name, and stops.
+- `Installer` writes the systemd unit and installs the embedded widget. At start, the service upgrades an installed widget that is different.
 
 ## Storage
 

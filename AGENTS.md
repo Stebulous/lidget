@@ -12,6 +12,8 @@ Read [the documentation index](docs/README.md) before broad repository work.
 | `src/Lidget.Providers` | Claude and Codex sources, feeds, and log scanners | Depends on `Lidget.Core` only |
 | `src/Lidget.App` | WPF shell, views, view models, Windows services | No business rules that tests can cover elsewhere |
 | `src/Lidget.StatusLine` | `lidget-statusline.exe` | Links `AppInfo.cs` and `StatusLineFiles.cs`. Keep both free of other dependencies. |
+| `src/Lidget.Daemon` | `lidget`, the Linux service: D-Bus object, notifications, setup, updates | No business rules that tests can cover in `Lidget.Core` |
+| `linux/plasmoid` | The Plasma widget | Show the service text only. The service makes the display text. |
 
 [Architecture](docs/architecture.md) describes the data flow.
 
@@ -37,6 +39,9 @@ Run these commands from the repository root:
 dotnet build Lidget.sln
 dotnet test Lidget.sln
 ```
+
+On Linux, use `Lidget.Linux.slnf` instead of `Lidget.sln`. [Lidget for Linux](docs/linux.md#develop-on-linux) gives the steps.
+A change to `Lidget.Core` or `Lidget.Providers` on Linux leaves the Windows build of `Lidget.sln` as an open gate.
 
 For a change to the widget, the flyout, the settings window, or the taskbar host, also run the Debug build and look at the result.
 [Development](docs/development.md#run-the-debug-build) gives the steps.
