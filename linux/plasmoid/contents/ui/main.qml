@@ -1,10 +1,9 @@
-// T-L0.2 spike widget (docs/plans/linux-plan.md). It shows the Snapshot property of the Lidget
-// service, and logs the delay from the service to the widget. T-L1.3 replaces the views.
+// The Lidget panel widget (Linux plan task T-L1.3). It shows the Snapshot property of the Lidget service. The
+// service makes each text and value (decision L9), so this file only lays them out.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
-import org.kde.plasma.components as PlasmaComponents
-import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.workspace.dbus as DBus
 
@@ -16,8 +15,12 @@ PlasmoidItem {
     readonly property string interfaceName: "io.github.Stebulous.Lidget1"
 
     readonly property bool running: watcher.registered
-    readonly property var snapshot: parse(properties.properties.Snapshot)
+    readonly property var snapshot: running ? parse(properties.properties.Snapshot) : ({})
     readonly property var providers: snapshot.providers ?? []
+    readonly property bool rings: snapshot.widgetStyle === "rings"
+    readonly property string serviceVersion: running ? (properties.properties.Version ?? "") : ""
+    readonly property string widgetVersion: Plasmoid.metaData.version
+    readonly property bool versionMismatch: serviceVersion !== "" && serviceVersion !== widgetVersion
 
     function parse(text) {
         try {
@@ -28,28 +31,36 @@ PlasmoidItem {
         }
     }
 
-    function call(member, args, resolve) {
+    function call(member, args) {
         DBus.SessionBus.asyncCall({
             service: serviceName,
             path: objectPath,
             iface: interfaceName,
             member: member,
             arguments: args ?? [],
-        // Both callbacks get the DBusPendingReply. A string result is in reply.value.value.
-        }, resolve ?? (() => {}), reply => console.warn("lidget:", member, "failed:", reply.error.message));
+        // Both callbacks get the DBusPendingReply, not the return value.
+        }, () => {}, reply => console.warn("lidget:", member, "failed:", reply.error.message));
     }
 
-    function panelText() {
-        if (!running) {
-            return "Lidget";
+    // The colors of the severities in UsageFormat.
+    function severityColor(severity) {
+        switch (severity) {
+        case "critical":
+            return Kirigami.Theme.negativeTextColor;
+        case "warning":
+            return Kirigami.Theme.neutralTextColor;
+        default:
+            return Kirigami.Theme.highlightColor;
         }
-        return providers.map(p => p.name.charAt(0) + " " + (p.limits[0]?.text ?? "?")).join(" · ");
     }
 
-    onSnapshotChanged: {
-        if (snapshot.sentAtMs !== undefined) {
-            console.log("lidget-spike sequence", snapshot.sequence, "delay_ms", Date.now() - snapshot.sentAtMs);
-        }
+    function logo(providerId) {
+        return Qt.resolvedUrl("../images/lidget-" + providerId + ".svg");
+    }
+
+    // The Codex mark has no brand color, so it takes the text color.
+    function logoIsMask(providerId) {
+        return providerId !== "claude";
     }
 
     DBus.DBusServiceWatcher {
@@ -57,7 +68,6 @@ PlasmoidItem {
         busType: DBus.BusType.Session
         watchedService: root.serviceName
         onRegisteredChanged: {
-            console.log("lidget-spike service registered:", registered);
             if (registered) {
                 properties.updateAll();
             }
@@ -72,83 +82,21 @@ PlasmoidItem {
         iface: root.interfaceName
     }
 
+    // Read data that is older than 60 seconds when the popup opens, as the Windows flyout does (decision D23).
+    onExpandedChanged: {
+        if (expanded && running) {
+            call("RefreshIfStale");
+        }
+    }
+
     Plasmoid.icon: "speedometer"
+    Plasmoid.status: PlasmaCore.Types.ActiveStatus
     toolTipMainText: "Lidget"
-    toolTipSubText: running ? panelText() : i18n("The Lidget service is not running")
+    toolTipSubText: !running ? i18n("The Lidget service is not running")
+        : providers.length === 0 ? i18n("No provider is turned on")
+        : providers.map(p => p.tooltip).join("\n\n")
 
-    compactRepresentation: MouseArea {
-        Layout.minimumWidth: label.implicitWidth + Kirigami.Units.smallSpacing * 2
-        Layout.preferredWidth: Layout.minimumWidth
-        onClicked: root.expanded = !root.expanded
+    compactRepresentation: CompactView {}
 
-        PlasmaComponents.Label {
-            id: label
-            anchors.centerIn: parent
-            text: root.panelText()
-            opacity: root.running ? 1 : 0.5
-        }
-    }
-
-    fullRepresentation: PlasmaExtras.Representation {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 16
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 10
-
-        header: PlasmaExtras.PlasmoidHeading {
-            RowLayout {
-                anchors.fill: parent
-                Kirigami.Heading {
-                    level: 2
-                    text: "Lidget"
-                    Layout.fillWidth: true
-                }
-                PlasmaComponents.ToolButton {
-                    icon.name: "view-refresh"
-                    text: i18n("Refresh")
-                    enabled: root.running
-                    onClicked: root.call("Refresh")
-                }
-            }
-        }
-
-        ColumnLayout {
-            anchors.fill: parent
-
-            PlasmaExtras.PlaceholderMessage {
-                visible: !root.running
-                Layout.fillWidth: true
-                iconName: "speedometer"
-                text: i18n("The Lidget service is not running")
-                explanation: i18n("Start it with: systemctl --user start lidget")
-            }
-
-            Repeater {
-                model: root.running ? root.providers : []
-                delegate: ColumnLayout {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Kirigami.Heading {
-                        level: 4
-                        text: modelData.name + " (" + modelData.status + ")"
-                    }
-                    Repeater {
-                        model: modelData.limits
-                        delegate: PlasmaComponents.Label {
-                            required property var modelData
-                            text: modelData.label + ": " + modelData.text + " left"
-                        }
-                    }
-                }
-            }
-
-            PlasmaComponents.Label {
-                visible: root.running
-                text: i18n("Version %1 · sequence %2", properties.properties.Version ?? "?", root.snapshot.sequence ?? "?")
-                opacity: 0.6
-            }
-
-            Item {
-                Layout.fillHeight: true
-            }
-        }
-    }
+    fullRepresentation: FullView {}
 }

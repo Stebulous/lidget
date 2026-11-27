@@ -9,7 +9,7 @@ Lidget also uses NuGet packages. Each package includes its own license.
 - License: MIT
 - Use in Lidget:
   - The session log parsing, deduplication, and pricing rules in `ClaudeLogScanner.cs`, `CodexLogScanner.cs`, and `src/Lidget.Core/Costs/` are ports of the OpenUsage scanners.
-  - The provider marks in `src/Lidget.App/Resources/ProviderIcons.xaml` use path data from OpenUsage.
+  - The provider marks in `src/Lidget.App/Resources/ProviderIcons.xaml` and `linux/plasmoid/contents/images/` use path data from OpenUsage.
   - `assets/pricing.json` contains the OpenUsage pricing supplement.
 
 ```text
@@ -109,4 +109,4 @@ SOFTWARE.
 | [Microsoft.Extensions.Logging](https://github.com/dotnet/runtime) | MIT |
 | [Velopack](https://github.com/velopack/velopack) | MIT |
 | [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) (Linux service) | MIT |
-| [Serilog.Extensions.Logging](https://github.com/serilog/serilog-extensions-logging) and [Serilog.Sinks.File](https://github.com/serilog/serilog-sinks-file) | Apache-2.0 |
+| [Serilog.Extensions.Logging](https://github.com/serilog/serilog-extensions-logging), [Serilog.Sinks.File](https://github.com/serilog/serilog-sinks-file), and [Serilog.Sinks.Console](https://github.com/serilog/serilog-sinks-console) (Linux service) | Apache-2.0 |
