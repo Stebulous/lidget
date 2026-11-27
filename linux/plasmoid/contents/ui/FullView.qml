@@ -7,9 +7,16 @@ import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
 
 PlasmaExtras.Representation {
+
+    // The height follows the content. Plasma restores a saved popup size, which can be too small after a change.
+    readonly property real fitHeight: root.running && root.providers.length > 0
+        ? implicitHeaderHeight + column.implicitHeight + Kirigami.Units.largeSpacing * 2
+        : Kirigami.Units.gridUnit * 12
+
     Layout.minimumWidth: Kirigami.Units.gridUnit * 20
-    Layout.minimumHeight: Kirigami.Units.gridUnit * 12
-    Layout.preferredHeight: column.implicitHeight + Kirigami.Units.gridUnit * 3
+    Layout.minimumHeight: fitHeight
+    Layout.preferredHeight: fitHeight
+    Layout.maximumHeight: fitHeight
     collapseMarginsHint: true
 
     header: PlasmaExtras.PlasmoidHeading {

@@ -83,9 +83,9 @@ PlasmoidItem {
     }
 
     // Read data that is older than 60 seconds when the popup opens, as the Windows flyout does (decision D23).
-    onExpandedChanged: {
-        if (expanded && running) {
-            call("RefreshIfStale");
+    onExpandedChanged: () => {
+        if (root.expanded && root.running) {
+            root.call("RefreshIfStale");
         }
     }
 

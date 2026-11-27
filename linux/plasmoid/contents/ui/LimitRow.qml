@@ -26,32 +26,11 @@ ColumnLayout {
         }
     }
 
-    Item {
+    MeterBar {
         Layout.fillWidth: true
-        Layout.preferredHeight: Kirigami.Units.smallSpacing * 2
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Kirigami.Theme.textColor
-            opacity: 0.15
-        }
-
-        Rectangle {
-            width: parent.width * Math.max(0, Math.min(100, row.modelData.percent)) / 100
-            height: parent.height
-            radius: height / 2
-            color: root.severityColor(row.modelData.severity)
-        }
-
-        Rectangle {
-            visible: row.modelData.pace !== null
-            x: parent.width * (row.modelData.pace?.percent ?? 0) / 100 - width / 2
-            y: -2
-            width: 2
-            height: parent.height + 4
-            color: Kirigami.Theme.textColor
-        }
+        percent: row.modelData.percent
+        severity: row.modelData.severity
+        pacePercent: row.modelData.pace?.percent ?? null
     }
 
     RowLayout {

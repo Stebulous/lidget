@@ -1,4 +1,4 @@
-// The Bars style of one provider: the logo, a bar with the even-pace marker, and the percentage.
+// The Bars style of one provider: the logo, a themed bar with the even-pace marker, and the percentage.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents
@@ -21,35 +21,13 @@ RowLayout {
         Layout.preferredHeight: Kirigami.Units.iconSizes.small
     }
 
-    Item {
+    MeterBar {
         Layout.preferredWidth: Kirigami.Units.gridUnit * 1.5
-        Layout.preferredHeight: Math.round(Kirigami.Units.smallSpacing * 1.5)
         Layout.alignment: Qt.AlignVCenter
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Kirigami.Theme.textColor
-            opacity: 0.2
-        }
-
-        Rectangle {
-            width: parent.width * Math.max(0, Math.min(100, bars.widget.percent ?? 0)) / 100
-            height: parent.height
-            radius: height / 2
-            color: root.severityColor(bars.widget.severity)
-            visible: bars.widget.hasLimit ?? false
-        }
-
-        // The even-pace marker (setting showPaceInTaskbar).
-        Rectangle {
-            visible: bars.widget.pacePercent !== null && bars.widget.pacePercent !== undefined
-            x: parent.width * (bars.widget.pacePercent ?? 0) / 100 - width / 2
-            y: -1
-            width: 2
-            height: parent.height + 2
-            color: Kirigami.Theme.textColor
-        }
+        hasValue: bars.widget.hasLimit ?? false
+        percent: bars.widget.percent ?? 0
+        severity: bars.widget.severity ?? "normal"
+        pacePercent: bars.widget.pacePercent ?? null
     }
 
     PlasmaComponents.Label {
