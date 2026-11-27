@@ -30,4 +30,8 @@
     <ProjectReference Include="..\Lidget.Providers\Lidget.Providers.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Lidget.Tests" />
+  </ItemGroup>
+
 </Project>

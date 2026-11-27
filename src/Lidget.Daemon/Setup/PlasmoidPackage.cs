@@ -1,8 +1,13 @@
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Lidget.Daemon.Setup;
 
-/// <summary>The Plasma widget files in the binary. The build embeds <c>linux/plasmoid</c> with the prefix <c>plasmoid/</c>.</summary>
+/// <summary>
+/// The Plasma widget files in the binary. The build embeds <c>linux/plasmoid</c> with the prefix <c>plasmoid/</c>.
+/// The version in <c>metadata.json</c> is the version of the binary, so that the widget and the service always match.
+/// </summary>
 public static class PlasmoidPackage
 {
     private const string Prefix = "plasmoid/";
@@ -23,10 +28,24 @@ public static class PlasmoidPackage
             using var stream = assembly.GetManifestResourceStream(name)!;
             using var buffer = new MemoryStream();
             stream.CopyTo(buffer);
-            files.Add((normalized[Prefix.Length..], buffer.ToArray()));
+            var path = normalized[Prefix.Length..];
+            files.Add((path, path == "metadata.json" ? StampVersion(buffer.ToArray(), Version(assembly)) : buffer.ToArray()));
         }
 
         return files;
+    }
+
+    /// <summary>The version of the binary without the build metadata, for example <c>0.3.0</c>.</summary>
+    public static string Version(Assembly assembly) =>
+        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+            ?? assembly.GetName().Version?.ToString(3)
+            ?? "0.0.0";
+
+    internal static byte[] StampVersion(byte[] metadata, string version)
+    {
+        var root = JsonNode.Parse(metadata)!.AsObject();
+        root["KPlugin"]!["Version"] = version;
+        return JsonSerializer.SerializeToUtf8Bytes(root, new JsonSerializerOptions { WriteIndented = true });
     }
 
     /// <summary>Writes the files to a new folder under <paramref name="parent"/>, and returns the folder.</summary>

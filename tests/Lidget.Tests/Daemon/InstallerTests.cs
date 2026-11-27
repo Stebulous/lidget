@@ -84,6 +84,8 @@ public class InstallerTests
         Assert.Equal(0, installer.Setup("/opt/Lidget.AppImage", Widget));
 
         Assert.Contains("ExecStart=/opt/Lidget.AppImage serve", File.ReadAllText(paths.Unit));
+        Assert.Contains("ExitType=cgroup", File.ReadAllText(paths.Unit));
+        Assert.Contains("RestartForceExitStatus=75", File.ReadAllText(paths.Unit));
         Assert.Contains("SystemdService=lidget.service", File.ReadAllText(paths.DBusService));
         Assert.Contains("NoDisplay=true", File.ReadAllText(paths.DesktopEntry));
         Assert.True(PlasmoidPackage.IsInstalled(Widget, paths.Plasmoid));
@@ -184,8 +186,25 @@ public class InstallerTests
         var metadata = JsonDocument.Parse(files.Single(f => f.Path == "metadata.json").Content).RootElement;
         Assert.Equal(SetupPaths.PlasmoidId, metadata.GetProperty("KPlugin").GetProperty("Id").GetString());
 
-        // The widget warns when its version and the service version are different, so they must match in a build.
+        // The widget warns when its version and the service version are different, so the binary stamps its version.
+        Assert.Equal(PlasmoidPackage.Version(typeof(Installer).Assembly), metadata.GetProperty("KPlugin").GetProperty("Version").GetString());
+        Assert.Equal(AppInfoVersion(), PlasmoidPackage.Version(typeof(Installer).Assembly));
+    }
+
+    [Fact]
+    public void StampsTheVersionAndKeepsTheOtherKeys()
+    {
+        var stamped = PlasmoidPackage.StampVersion(Encoding.UTF8.GetBytes("""{"KPlugin":{"Id":"x","Version":"0.1.0"},"X-Plasma-API-Minimum-Version":"6.0"}"""), "1.2.3");
+
+        var root = JsonDocument.Parse(stamped).RootElement;
+        Assert.Equal("1.2.3", root.GetProperty("KPlugin").GetProperty("Version").GetString());
+        Assert.Equal("x", root.GetProperty("KPlugin").GetProperty("Id").GetString());
+        Assert.Equal("6.0", root.GetProperty("X-Plasma-API-Minimum-Version").GetString());
+    }
+
+    private static string AppInfoVersion()
+    {
         var version = typeof(AppInfo).Assembly.GetName().Version!;
-        Assert.Equal($"{version.Major}.{version.Minor}.{version.Build}", metadata.GetProperty("KPlugin").GetProperty("Version").GetString());
+        return $"{version.Major}.{version.Minor}.{version.Build}";
     }
 }

@@ -32,9 +32,14 @@ public sealed class UpdateService(ILogger logger, TimeProvider time) : IAsyncDis
 
     public const string Channel = "linux";
 
+    /// <summary>The exit code after the service gave a downloaded update to the updater. The unit restarts on it.</summary>
+    public const int UpdateExitCode = 75;
+
     /// <summary>
-    /// Applies a downloaded update and starts the new version with <c>serve</c>. Returns true when this process must
-    /// stop. The systemd unit has <c>ExitType=cgroup</c>, so the unit stays active while the updater runs.
+    /// Gives a downloaded update to the Velopack updater, which replaces the AppImage after this process stops.
+    /// Returns true when this process must stop with <see cref="UpdateExitCode"/>. The systemd unit has
+    /// <c>ExitType=cgroup</c>, so it waits for the updater, and then starts the new AppImage. The updater does not
+    /// start it, because a copy that the updater starts keeps the old AppImage mounted.
     /// </summary>
     public static bool ApplyPendingUpdate(ILogger logger)
     {
@@ -47,7 +52,7 @@ public sealed class UpdateService(ILogger logger, TimeProvider time) : IAsyncDis
             }
 
             logger.LogInformation("Installing update {Version}", pending.Version);
-            manager.WaitExitThenApplyUpdates(pending, silent: true, restart: true, restartArgs: ["serve"]);
+            manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false);
             return true;
         }
         catch (Exception ex)

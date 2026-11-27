@@ -10,8 +10,8 @@ using Microsoft.Extensions.Logging;
 using Serilog;
 using Tmds.DBus.Protocol;
 
-// Velopack must run first: it handles the install and update hooks. The service applies a downloaded update
-// itself at start (UpdateService.ApplyPendingUpdate), so that the new version starts with the serve command.
+// Velopack must run first: it handles the install and update hooks. The service installs a downloaded update
+// itself at start (UpdateService.ApplyPendingUpdate), and systemd starts the new version.
 Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
 
 var version = typeof(LidgetService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -50,10 +50,13 @@ static async Task<int> ServeAsync(string version)
     using var loggers = CreateLoggerFactory();
     var logger = loggers.CreateLogger("Lidget");
 
-    // A downloaded update installs now (Linux plan decision L11). Velopack starts the new version with "serve".
+    // Do not keep a folder in use, for example in the mount of an AppImage.
+    Environment.CurrentDirectory = "/";
+
+    // A downloaded update installs now (Linux plan decision L11). The unit starts the new version on the exit code.
     if (UpdateService.ApplyPendingUpdate(logger))
     {
-        return 0;
+        return UpdateService.UpdateExitCode;
     }
 
     using var stop = new CancellationTokenSource();

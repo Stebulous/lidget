@@ -31,9 +31,10 @@ public sealed record SetupPaths(string ConfigHome, string DataHome)
 public static class SetupFiles
 {
     /// <summary>
-    /// The systemd user unit. <c>ExitType=cgroup</c> keeps the unit active while the Velopack updater replaces the
-    /// AppImage and starts the new version. <c>codex app-server</c> stops when its input closes, so a crash leaves
-    /// no process. <c>Restart=on-failure</c> starts the service again after a crash, not after a stop.
+    /// The systemd user unit. <c>Restart=on-failure</c> starts the service again after a crash, not after a stop.
+    /// For an update, the service stops with exit code 75. <c>ExitType=cgroup</c> keeps the unit active while the
+    /// Velopack updater replaces the AppImage, and <c>RestartForceExitStatus</c> then starts the new version.
+    /// <c>codex app-server</c> stops when its input closes, so a crash leaves no process in the group.
     /// </summary>
     public static string Unit(string executable) => $"""
         [Unit]
@@ -48,6 +49,8 @@ public static class SetupFiles
         ExecStart={Quote(executable)} serve
         Restart=on-failure
         RestartSec=10
+        SuccessExitStatus={Updates.UpdateService.UpdateExitCode}
+        RestartForceExitStatus={Updates.UpdateService.UpdateExitCode}
 
         [Install]
         WantedBy=graphical-session.target
