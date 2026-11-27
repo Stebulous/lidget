@@ -82,6 +82,16 @@ The service checks each value. If a value is not valid, the dialog shows the err
 The Linux version does not have the Windows settings for startup, the statusline feed, or the taskbar position.
 `SettingsPatch` rejects these keys.
 
+## Match the theme
+
+The panel item and the popup use the Plasma style and the color scheme.
+The bars use the bar of the Plasma style. A warning or a critical limit changes only the color of the bar.
+The settings dialog uses the application style of the Qt apps.
+Plasma does not use the GTK theme.
+
+To match a GTK theme, use a Plasma style, a color scheme, and an application style from the same theme family.
+For example, WhiteSur has a Plasma style, a color scheme, and a Kvantum theme for the application style.
+
 ## Notifications
 
 The notification rules are the same as on Windows. [The user guide](user-guide.md#notifications) describes them.
