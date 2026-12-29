@@ -65,6 +65,7 @@ The MVP is complete when these items are true:
 | L17 | Experience | The popup shows the banked resets as text. It cannot redeem them. | The service warns about an expiry, so the user must see which reset it is. Redemption stays out of scope. | agent |
 | L18 | Packaging | One GitHub release has the Windows and the Linux packages, on separate Velopack channels. | A Linux-only release would be the latest release, and the Windows download link would have no installer. | agent |
 | L19 | Experience | A settings change evaluates the last snapshots against the thresholds at once. The settings page shows the share that is left for each threshold. | The maintainer set thresholds in the QA and saw no notification. The check waited for the next refresh, and the widget shows the share that is left. | agent |
+| L20 | Packaging | The service keeps downloaded updates in `~/.cache/Lidget/packages`, with access for the user only. | The Velopack default is `/var/tmp/velopack/Lidget`, which all users share. A second user cannot update, and another local user can put a package there (evidence 2026-12-29). | agent |
 
 ## Constraints
 
@@ -228,7 +229,7 @@ This part replaces the non-goals "a published Linux release" and "a merge of the
 
 - [x] **T-L2.1 Polish** — the stop deadline (L16), the banked resets in the popup (L17), and a Lidget icon.
 - [x] **T-L2.2 Pipeline and documentation** — the Linux jobs in CI and in the release workflow (L18), the README, the release runbook, and the QA checklist.
-- [ ] **T-L2.3 Release candidate QA** — the [Linux checks](../qa-checklist.md#linux) on an installed release candidate. Codex is not checked live, because the maintainer has no Codex plan now.
+- [x] **T-L2.3 Release candidate QA** — the [Linux checks](../qa-checklist.md#linux) on an installed release candidate. Codex is not checked live, because the maintainer has no Codex plan now.
 - [ ] **T-L2.4 Release** — push `linux`, get green CI for Windows and Linux, merge into `main`, and follow [the release runbook](../releasing.md). Each step needs the maintainer's permission.
 
 ## Assumptions to confirm
@@ -358,3 +359,16 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - With a temporary threshold of 42% and a used share of 43%, a Plasma notification showed in 67 ms, with the Lidget name and icon.
   The settings were restored, and `settings.json` is identical to the copy from before the check.
 - Open gates: `lidget remove` and a first setup on an account without Lidget, T-L2.4, and the Linux job of the release workflow.
+
+### 2026-12-29 — T-L2.3 first setup and removal on a new account (0.4.0-rc.2 to 0.4.0-rc.4)
+
+- Method: a temporary local account with its own systemd user manager and a virtual `kwin_wayland` session with Plasma 6.8.4.
+  The account had no Claude or Codex sign-in, so it sent no usage request. The account was deleted after the test.
+- First setup: `lidget setup` took 0.8 seconds. A second setup changed nothing. The widget and the popup showed the sign-in and install messages.
+- A stop and a start of `graphical-session.target` stopped and started the service.
+- `lidget remove` removed the widget from the panel and all its files. Only the data folder stayed. A new setup after it worked.
+- Widget list: Lidget showed with its icon in 3 of 4 first opens after a setup. The other time, in a new Plasma session, it showed after the list was opened again.
+- Finding: on this account, 0.4.0-rc.2 could not update. It logged `AcquireLockFailedException`, because another user owns `/var/tmp/velopack/Lidget`.
+  L20 corrects it: 0.4.0-rc.3 updated to 0.4.0-rc.4 on the same account, with the package in its cache folder.
+- Build and tests: 0 warnings, 414 passed, and 6 skipped. The maintainer's installation has 0.4.0-rc.3.
+- Open gates: T-L2.4, the Linux job of the release workflow, and an update from a published GitHub release. Codex was not checked live.
