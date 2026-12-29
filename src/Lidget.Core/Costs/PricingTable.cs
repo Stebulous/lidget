@@ -9,7 +9,8 @@ namespace Lidget.Core.Costs;
 /// Model prices from <c>assets/pricing.json</c>. The resolution order follows OpenUsage
 /// (<c>ModelPricing.swift</c>, MIT): alias rules, exact name, <c>-fast</c> variant from its base model,
 /// the name without a provider prefix or date suffix, then the longest catalog name that the model
-/// name starts with at a word boundary.
+/// name starts with at a word boundary. Unlike OpenUsage, a name with a longer version number does not
+/// match: <c>claude-opus-5-7</c> stays unpriced instead of getting the price of <c>claude-opus-5</c>.
 /// </summary>
 public sealed partial class PricingTable
 {
@@ -122,7 +123,8 @@ public sealed partial class PricingTable
         {
             var plainKey = DateSuffix().Replace(key, string.Empty);
             var isPrefix = name.StartsWith(plainKey, StringComparison.Ordinal)
-                && (name.Length == plainKey.Length || name[plainKey.Length] is '-' or '.' or ':' or '@' or '[');
+                && (name.Length == plainKey.Length || name[plainKey.Length] is '-' or '.' or ':' or '@' or '[')
+                && !NewerVersion().IsMatch(name[plainKey.Length..]);
             if (isPrefix && (best is null || plainKey.Length > DateSuffix().Replace(best, string.Empty).Length))
             {
                 best = key;
@@ -131,6 +133,13 @@ public sealed partial class PricingTable
 
         return best is null ? null : _models[best];
     }
+
+    /// <summary>
+    /// The rest of a name that continues the version number, such as <c>-6</c> after <c>claude-opus-5</c>.
+    /// That is a different model, and its price is not known.
+    /// </summary>
+    [GeneratedRegex(@"^[-.]\d{1,2}(?!\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex NewerVersion();
 
     [GeneratedRegex(@"-(\d{4}-\d{2}-\d{2}|\d{8})$", RegexOptions.CultureInvariant)]
     private static partial Regex DateSuffix();

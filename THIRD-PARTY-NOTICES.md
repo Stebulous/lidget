@@ -10,7 +10,7 @@ Lidget also uses NuGet packages. Each package includes its own license.
 - Use in Lidget:
   - The session log parsing, deduplication, and pricing rules in `ClaudeLogScanner.cs`, `CodexLogScanner.cs`, and `src/Lidget.Core/Costs/` are ports of the OpenUsage scanners.
   - The provider marks in `src/Lidget.App/Resources/ProviderIcons.xaml` and `linux/plasmoid/contents/images/` use path data from OpenUsage.
-  - `assets/pricing.json` contains the OpenUsage pricing supplement.
+  - `assets/pricing.json` contains the OpenUsage pricing supplement. The Claude 5 prices follow the public Anthropic price list.
 
 ```text
 MIT License

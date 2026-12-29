@@ -38,6 +38,9 @@ public class PricingTableTests
     [InlineData("claude-opus-5")]
     [InlineData("gpt-daybreak-blue-latest")]
     [InlineData("gpt-6-solar")]
+    [InlineData("claude-opus-5-5-1")]
+    [InlineData("claude-sonnet-4-9")]
+    [InlineData("claude-sonnet-4.9-20270101")]
     public void LeavesUnknownModelsUnpriced(string model)
     {
         Assert.Null(Table().Resolve(model));
@@ -84,5 +87,33 @@ public class PricingTableTests
         Assert.NotNull(table.Resolve("gpt-6-luna"));
         Assert.Equal(6, table.Resolve("gpt-6-astra")!.Ultrafast);
         Assert.Equal(272_000, table.Resolve("gpt-5.5")!.LongContext!.Threshold);
+    }
+
+    [Theory]
+    [InlineData("claude-fable-5-2", 8, 40, 10, 0.2)]
+    [InlineData("claude-fable-5-1", 10, 50, 12.5, 0.25)]
+    [InlineData("claude-opus-5-6", 4, 20, 5, 0.2)]
+    [InlineData("claude-opus-5-6[1m]", 4, 20, 5, 0.2)]
+    [InlineData("claude-opus-5-5", 4, 20, 5, 0.2)]
+    [InlineData("claude-opus-5", 5, 25, 6.25, 0.5)]
+    [InlineData("claude-sonnet-5-6", 2, 10, 2.5, 0.1)]
+    [InlineData("claude-sonnet-5-5", 2, 10, 2.5, 0.1)]
+    [InlineData("claude-sonnet-5", 2, 10, 2.5, 0.2)]
+    [InlineData("claude-haiku-5-5", 0.1, 0.5, 0.125, 0.01)]
+    [InlineData("claude-haiku-4-5-20251001", 1, 5, 1.25, 0.1)]
+    public void BundledClaudePricesFollowTheAnthropicPriceList(string model, double input, double output, double cacheWrite, double cacheRead)
+    {
+        var rates = PricingTable.LoadDefault().Resolve(model)!;
+
+        Assert.Equal((input, output, cacheWrite, cacheRead), (rates.Input, rates.Output, rates.CacheWrite, rates.CacheRead));
+    }
+
+    [Fact]
+    public void BundledHaikuPriceDependsOnThePromptLength()
+    {
+        var haiku = PricingTable.LoadDefault().Resolve("claude-haiku-5-5")!;
+
+        Assert.Equal(0.01, haiku.Cost(new TokenUsage(100_000, 0, 0, 0, 0)), 9);
+        Assert.Equal(0.055, haiku.Cost(new TokenUsage(100_000, 0, 0, 100_000, 0)), 9);
     }
 }
