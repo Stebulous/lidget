@@ -12,7 +12,7 @@
         "Id": "io.github.stebulous.lidget",
         "License": "MIT",
         "Name": "Lidget",
-        "Version": "0.3.0",
+        "Version": "0.4.0",
         "Website": "https://github.com/Stebulous/lidget"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
