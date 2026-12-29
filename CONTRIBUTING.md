@@ -7,10 +7,11 @@ This page describes how to report a problem, propose a change, and prepare a pul
 
 Open an issue on GitHub with this information:
 
-- The Lidget version, from the bottom of the Settings window.
-- The Windows version, the display scale, and the taskbar alignment.
+- The Lidget version. On Windows, it is at the bottom of the Settings window. On Linux, run `Lidget.AppImage --version`.
+- On Windows: the Windows version, the display scale, and the taskbar alignment.
+- On Linux: the distribution, the Plasma version, and the display scale.
 - What you did, what you expected, and what occurred.
-- The relevant lines from `%LOCALAPPDATA%\LidgetData\logs`.
+- The relevant lines from `%LOCALAPPDATA%\LidgetData\logs` on Windows, or `~/.local/share/LidgetData/logs` on Linux.
 
 Logs do not contain tokens. Remove personal paths and account details before you attach them.
 Never attach `~/.claude/.credentials.json`, `~/.codex/auth.json`, or other login files.

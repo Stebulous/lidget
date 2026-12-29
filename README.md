@@ -7,15 +7,14 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License: MIT](https://img.shields.io/github/license/Stebulous/lidget)](LICENSE)
 
-Lidget is a Windows 11 taskbar widget that shows the usage limits of AI subscription plans.
-A version for KDE Plasma 6 on Linux shows the limits in a panel.
+Lidget shows the usage limits of your AI subscription plans in the Windows 11 taskbar or in a KDE Plasma 6 panel.
 It tracks Claude (Pro and Max plans, through Claude Code) and Codex (ChatGPT plans, through the Codex CLI).
 The name joins "limits" and "widget".
 
-![The widget, with a pace tick on each bar and a reset dot on each logo](docs/images/widget.png)
-![The Rings style of the widget](docs/images/widget-rings.png)
-
-![The Lidget flyout with limits, pace, cost estimates, banked resets, and history](docs/images/flyout.png)
+| | Windows 11 | KDE Plasma 6 (Linux) |
+| --- | --- | --- |
+| Widget | ![The widget in the Windows taskbar, with a pace tick on each bar and a reset dot on each logo](docs/images/widget.png) | ![The widget in a Plasma panel, with a pace tick on each bar and a reset dot on the Claude logo](docs/images/linux-widget.png) |
+| Popup | ![The Windows flyout with limits, pace, cost estimates, banked resets, and history](docs/images/flyout.png) | ![The Plasma popup with limits, pace, cost estimates, banked resets, and history](docs/images/linux-popup.png) |
 
 ## Start here
 
@@ -29,53 +28,84 @@ The name joins "limits" and "widget".
 
 ## Current behavior
 
-This list describes the Windows version.
-The Linux version has the limits, the pace, the two widget styles, the notifications, and the updates.
-It shows banked resets, and you can use one after a confirmation. It has no cost estimates, history chart, or statusline feed.
+These functions are the same on Windows and Linux:
 
 - The widget shows the tightest limit of each provider as a bar and a percentage.
   By default, the percentage is the share of the limit that is left. A setting changes it to the used share.
   A tick on each bar marks the even-pace level. A setting removes the tick.
   The Rings style shows each provider as two rings instead: the weekly limit outside, and the session limit inside.
 - A dot on a provider logo shows that the provider has a banked reset.
-- A click on the widget opens a flyout. For each provider, the flyout shows:
+- A click on the widget opens a popup. For each provider, the popup shows:
   - The session limit (5 hours) and the weekly limit, with reset countdowns.
   - The [pace](docs/user-guide.md#read-the-pace) of each limit: on pace, in reserve, or in deficit.
-    If a limit runs out before its reset at the current rate, an amber text shows the time until it runs out.
+    If a limit runs out before its reset at the current rate, a colored text shows the time until it runs out.
   - The API-equivalent cost for today, the last 7 days, and the last 30 days, from local session logs.
   - A history chart of the last 24 hours or 7 days.
   - The [banked resets](docs/user-guide.md#use-a-banked-reset), with their expiry times and history.
-    You can use a reset from the flyout, after a confirmation.
+    You can use a reset from the popup, after a confirmation.
 - A notification shows when the used share of a limit passes 80% and 95%.
   Another notification shows 24 hours and 2 hours before a banked reset expires.
-- Claude values update while you work, from the T3 Code logs or from the Claude Code statusline.
+- Claude values update while you work, from the T3 Code logs.
   Lidget also reads the usage response that Claude Code saves.
   Lidget then sends fewer requests to the Claude usage endpoint, which Anthropic rate-limits.
-- If Lidget cannot join the taskbar, or the widget would cover taskbar buttons, the widget moves to a small window in the screen corner.
 - Lidget checks GitHub Releases for updates every 24 hours, and installs a downloaded update at the next start.
+
+These functions are different:
+
+| | Windows | Linux |
+| --- | --- | --- |
+| Claude values from the Claude Code statusline | Yes, as an option | No |
+| Position | In the taskbar. If there is no space, the widget moves to a small window in the screen corner. | At the position in the panel that you select |
+| Colors | Fluent style, with the Windows light or dark mode | The Plasma style and color scheme |
 
 ## Install
 
-On Linux, follow [Lidget for Linux](docs/linux.md#install-lidget). On Windows:
+### Windows 11
 
 1. Download `Lidget-win-Setup.exe` from the [latest release](https://github.com/Stebulous/lidget/releases/latest).
 2. Run the installer. It is not signed, so SmartScreen can show a warning. Select **More info**, and then **Run anyway**.
 
-Lidget needs Windows 11 with the taskbar at the bottom of the screen.
+The taskbar must be at the bottom of the screen.
+The [user guide](docs/user-guide.md) has the full steps.
+
+### KDE Plasma 6
+
+1. Download `Lidget.AppImage` from the [latest release](https://github.com/Stebulous/lidget/releases/latest) to a permanent folder.
+2. Make it executable, and run it with `setup`:
+
+   ```sh
+   chmod +x Lidget.AppImage
+   ./Lidget.AppImage setup
+   ```
+
+3. Right-click the panel, select **Add or Manage Widgets**, and drag **Lidget** to the panel.
+
+[Lidget for Linux](docs/linux.md#install-lidget) has the full steps.
+
+### Sign in to the providers
+
 For Claude values, sign in to Claude Code with a Pro or Max plan.
 For Codex values, install the Codex CLI and run `codex login`.
-The [user guide](docs/user-guide.md) has the full steps.
+Lidget has no sign-in of its own.
 
 ## Build and test
 
-Prerequisites: Windows 11 and the .NET 10 SDK. On Linux, use `Lidget.Linux.slnf` instead of `Lidget.sln`.
+You need the .NET 10 SDK. On Windows, build the full solution:
 
 ```powershell
 dotnet build Lidget.sln
 dotnet test Lidget.sln
 ```
 
-[Development](docs/development.md) describes the Debug build, the environment variables, and packaging.
+On Linux, use the solution filter without the Windows app:
+
+```sh
+dotnet build Lidget.Linux.slnf
+dotnet test Lidget.Linux.slnf
+```
+
+[Development](docs/development.md) describes the Windows Debug build, the environment variables, and packaging.
+[Develop on Linux](docs/linux.md#develop-on-linux) describes the service, the Plasma widget, and the AppImage.
 
 ## License
 

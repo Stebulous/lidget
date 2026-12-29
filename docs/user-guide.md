@@ -1,6 +1,7 @@
 # User guide
 
-Use this guide to install Lidget, read its values, change its settings, and correct common problems.
+Use this guide to install Lidget on Windows, read its values, change its settings, and correct common problems.
+For Linux, use [Lidget for Linux](linux.md).
 [Data sources and files](data-sources.md) lists what Lidget reads and writes.
 
 ## Requirements

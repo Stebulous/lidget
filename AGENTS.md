@@ -1,6 +1,6 @@
 # Agent instructions
 
-Use these instructions for changes to Lidget, a Windows 11 taskbar widget for AI subscription limits.
+Use these instructions for changes to Lidget, a widget for AI subscription limits on the Windows 11 taskbar and in the KDE Plasma 6 panel.
 Source code and tests take precedence over a conflicting documentation claim.
 Read [the documentation index](docs/README.md) before broad repository work.
 

@@ -1,6 +1,7 @@
 # Development
 
 Use this guide to build, test, run, and package Lidget on Windows.
+For Linux, use [Develop on Linux](linux.md#develop-on-linux).
 [Architecture](architecture.md) describes the projects. [CONTRIBUTING.md](../CONTRIBUTING.md) describes the change process.
 
 ## Prerequisites
