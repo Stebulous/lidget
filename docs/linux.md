@@ -100,6 +100,10 @@ For example, WhiteSur has a Plasma style, a color scheme, and a Kvantum theme fo
 ## Notifications
 
 The notification rules are the same as on Windows. [The user guide](user-guide.md#notifications) describes them.
+**Notify at (% used)** uses the used share, also when the widget shows the share that is left.
+For example, 80 gives a notification when 20% is left.
+If a new threshold is below the current used share, the notification shows at once.
+
 Plasma shows the notifications under the name Lidget.
 A new notification for a limit replaces the old notification for that limit.
 

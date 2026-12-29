@@ -119,7 +119,7 @@ Use an AppImage from `scripts/pack-linux.sh` or from a draft GitHub release, on 
 | Open the popup | It shows the limits, the pace, and the banked resets, if the account has them. No text is cut. |
 | Change **Style** in the settings dialog, and click **Apply** | The panel item changes at once. **Apply** becomes disabled, and `settings.json` has the new value. |
 | Type `200` in **Notify at (% used)** | The dialog shows an error text. |
-| Set a threshold below the current used share, and wait for a refresh | One Plasma notification shows, with the Lidget name and icon. |
+| Set a threshold below the current used share, and click **Apply** | One Plasma notification shows at once, with the Lidget name and icon. |
 | Run `systemctl --user stop lidget`, and then `start` | The stop takes less than 2 seconds. The panel shows a dim logo, and then the values. |
 | Sign out and sign in | The service starts, and the journal has no stop timeout for `lidget.service`. |
 | Update from the previous version with `LIDGET_UPDATE_FEED`. [Lidget for Linux](linux.md#develop-on-linux) gives the commands. | After a restart of the service, `Version` on D-Bus is the new version. After a restart of Plasma, the popup shows no version warning. |

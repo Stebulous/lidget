@@ -221,6 +221,14 @@ KCM.SimpleKCM {
             Layout.maximumWidth: Kirigami.Units.gridUnit * 20
         }
 
+        // The thresholds are used shares, but the widget can show the share that is left.
+        QQC2.Label {
+            visible: display.currentValue === "remaining" && (page.thresholds?.length ?? 0) > 0
+            text: i18n("Notifies at %1 left.", (page.thresholds ?? []).map(t => (100 - t) + "%").join(", "))
+            opacity: 0.7
+            font: Kirigami.Theme.smallFont
+        }
+
         QQC2.CheckBox {
             id: notifyOnReset
             text: i18n("Notify when a limit resets after a notification")

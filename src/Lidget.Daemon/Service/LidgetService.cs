@@ -38,6 +38,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     private readonly IUsageProvider[] _providers;
     private readonly RefreshScheduler _scheduler;
     private readonly HistoryStore _history;
+    private readonly ThresholdEvaluator _thresholds;
     private readonly Lock _publishGate = new();
     private readonly CancellationTokenSource _stopping = new();
     private LidgetBusObject? _bus;
@@ -76,13 +77,13 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         var recorder = new HistoryRecorder(_history, () => _settings.Current, time, loggers.CreateLogger<HistoryRecorder>());
         _scheduler.SnapshotPublished += (_, snapshot) => recorder.Record(snapshot);
 
-        var thresholds = new ThresholdEvaluator(
+        _thresholds = new ThresholdEvaluator(
             ThresholdEvaluator.DefaultStatePath,
             () => _settings.Current,
             DisplayName,
             time,
             loggers.CreateLogger<ThresholdEvaluator>());
-        _scheduler.SnapshotPublished += (_, snapshot) => Notify(thresholds.Evaluate(snapshot));
+        _scheduler.SnapshotPublished += (_, snapshot) => Notify(_thresholds.Evaluate(snapshot));
 
         // The reset history and the expiry warnings (plan decision L4). The widget does not show or redeem resets.
         var resetTracker = new ResetTracker(_history, time, loggers.CreateLogger<ResetTracker>());
@@ -157,6 +158,12 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         _bus?.SetProperty("Settings", SettingsPatch.ToJson(settings));
         SyncT3CodeFeed(settings);
         PublishSnapshot();
+
+        // A new threshold can be below the current used share. Do not wait for the next refresh to notify.
+        foreach (var snapshot in _scheduler.Latest.Values.Where(s => settings.IsProviderEnabled(s.ProviderId)))
+        {
+            Notify(_thresholds.Evaluate(snapshot));
+        }
     }
 
     private void SyncT3CodeFeed(LidgetSettings settings)

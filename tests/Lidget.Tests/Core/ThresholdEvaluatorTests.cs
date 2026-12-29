@@ -55,6 +55,20 @@ public class ThresholdEvaluatorTests
     }
 
     [Fact]
+    public void ALowerThresholdNotifiesForAReadingThatWasBelowTheOldThresholds()
+    {
+        // The Linux service evaluates the last snapshot again when the settings change.
+        var evaluator = Evaluator();
+        var snapshot = Snapshot(42, Reset);
+        Assert.Empty(evaluator.Evaluate(snapshot));
+
+        _settings = new LidgetSettings { NotificationThresholds = [40, 80, 95] };
+
+        Assert.Equal("Usage passed 40%. Resets in 3h 0m.", Assert.Single(evaluator.Evaluate(snapshot)).Body);
+        Assert.Empty(evaluator.Evaluate(snapshot));
+    }
+
+    [Fact]
     public void ANewWindowNotifiesAgain()
     {
         var evaluator = Evaluator();
