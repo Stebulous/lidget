@@ -113,6 +113,7 @@ The Claude scanner accepts JSON whitespace around the `usage` field separator.
 ## GitHub
 
 The installed app checks the releases of `Stebulous/lidget` for updates 24 hours apart.
+If a check fails, the app tries again after 5 minutes. Each more failure doubles the delay, up to 24 hours.
 A Debug build, or a copy that Velopack did not install, does not check for updates.
 
 ## Files that Lidget writes

@@ -110,6 +110,8 @@ A new notification for a limit replaces the old notification for that limit.
 ## Updates
 
 The service checks for a new release at start and every 24 hours, on the `linux` channel.
+If a check fails, for example because the network is not ready at sign-in, the service tries again after 5 minutes.
+Each more failure doubles the delay, up to 24 hours.
 It downloads an update in the background, to a cache folder that only you can open.
 At the next start of the service, it installs the update, and systemd starts the new version.
 

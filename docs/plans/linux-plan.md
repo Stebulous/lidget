@@ -3,7 +3,7 @@
 > Status: Pending (open gates in the evidence log) · Planned: 2026-11-26 · Branch: `main` (`linux` until 2026-12-29)
 
 This plan covers a Linux version of Lidget for KDE Plasma 6 on Wayland.
-[The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D67.
+[The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D68.
 This plan uses its own decision numbers: L1, L2, and so on.
 
 ## Summary
@@ -393,3 +393,12 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - After the update, Claude had status `ok`, the log had no warning, and `settings.json` did not change.
 - Finding: at the sign-in at 6:46 AM, the network was not ready, and the update check failed. The next check is 24 hours later or at the next start.
 - Open gates: an automatic update from 0.3.0 to 0.4.0 on Windows, and a live check of Codex on Linux.
+
+### 2026-12-29 — Update check retry (D68, after `v0.4.0`)
+
+- `UpdateSchedule` replaces the equal loops of the Windows and Linux update services.
+- Build and tests on Linux: 0 warnings, 422 passed, and 6 skipped. The 8 new tests passed 15 times in a row.
+- `Lidget.App` compiled on Linux with `EnableWindowsTargeting`, with 0 warnings. It did not run.
+- A test AppImage with version 0.3.9 ran with a separate home folder and D-Bus, and an update feed that was closed at first.
+  The first check failed at 9:08:25 AM. The second check, at 9:13:25 AM, downloaded 0.4.0.
+- Open gates: CI on Windows, and the release of this change.

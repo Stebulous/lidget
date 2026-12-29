@@ -27,6 +27,7 @@ Lidget starts with Windows. To stop this, turn off **Start with Windows** in Set
 ## Update
 
 Lidget checks GitHub Releases for a new version 24 hours apart.
+If a check fails, for example without a network, Lidget tries again after 5 minutes, and then after longer delays.
 Lidget downloads a new version in the background and installs it at the next start.
 
 ## Uninstall

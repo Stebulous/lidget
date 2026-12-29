@@ -7,7 +7,7 @@ This page describes the projects of Lidget, their dependencies, and the flow of 
 
 | Project | Contents | Can depend on |
 | --- | --- | --- |
-| `src/Lidget.Core` | Models, settings, the refresh scheduler, history, cost estimates, notification rules, and text formats. No WPF. | .NET and NuGet packages only |
+| `src/Lidget.Core` | Models, settings, the refresh scheduler, the update schedule, history, cost estimates, notification rules, and text formats. No WPF. | .NET and NuGet packages only |
 | `src/Lidget.Providers` | The Claude and Codex providers, their feeds, and their session log scanners. No WPF. | `Lidget.Core` |
 | `src/Lidget.App` | The WPF app: the taskbar host, the views, the view models, notifications, start-with-Windows, and updates. | `Lidget.Core`, `Lidget.Providers` |
 | `src/Lidget.StatusLine` | `lidget-statusline.exe`, the NativeAOT wrapper for the Claude Code statusline command. | Two linked files from `Lidget.Core`: `AppInfo.cs` and `StatusLineFiles.cs`. Keep them free of other dependencies. |
