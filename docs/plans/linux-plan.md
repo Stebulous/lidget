@@ -230,7 +230,7 @@ This part replaces the non-goals "a published Linux release" and "a merge of the
 - [x] **T-L2.1 Polish** — the stop deadline (L16), the banked resets in the popup (L17), and a Lidget icon.
 - [x] **T-L2.2 Pipeline and documentation** — the Linux jobs in CI and in the release workflow (L18), the README, the release runbook, and the QA checklist.
 - [x] **T-L2.3 Release candidate QA** — the [Linux checks](../qa-checklist.md#linux) on an installed release candidate. Codex is not checked live, because the maintainer has no Codex plan now.
-- [ ] **T-L2.4 Release** — push `linux`, get green CI for Windows and Linux, merge into `main`, and follow [the release runbook](../releasing.md). Each step needs the maintainer's permission.
+- [x] **T-L2.4 Release** — push `linux`, get green CI for Windows and Linux, merge into `main`, and follow [the release runbook](../releasing.md). Each step needs the maintainer's permission.
 
 ## Assumptions to confirm
 
@@ -383,3 +383,13 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - Windows: `src/Lidget.App`, `src/Lidget.StatusLine`, and `src/Lidget.Providers` did not change after `v0.3.0`.
 - Open gates: the check of the draft installer on Windows, the publication, and an update from the published release on Windows and Linux.
   The maintainer's Linux installation stays on 0.4.0-rc.3 for that update check.
+
+### 2026-12-29 — T-L2.4 published release 0.4.0
+
+- The maintainer installed the draft on Windows, reported that it worked, and approved the publication.
+- `v0.4.0` is the latest release. The Setup, Portable, and AppImage links and the two update feeds work without a sign-in.
+- Linux update from GitHub: 0.4.0-rc.3 downloaded 0.4.0 in 2 seconds, and installed it at the next start.
+  The installed file is identical to the published `Lidget.AppImage`. systemd started the new version 10 seconds later.
+- After the update, Claude had status `ok`, the log had no warning, and `settings.json` did not change.
+- Finding: at the sign-in at 6:46 AM, the network was not ready, and the update check failed. The next check is 24 hours later or at the next start.
+- Open gates: an automatic update from 0.3.0 to 0.4.0 on Windows, and a live check of Codex on Linux.
