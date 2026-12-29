@@ -195,7 +195,8 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
                 _providers.Select(p => (p.Id, p.DisplayName)),
                 _scheduler.Latest,
                 _settings.Current,
-                _time.GetUtcNow());
+                _time.GetUtcNow(),
+                _time.LocalTimeZone);
             _bus.SetProperty("Snapshot", document.ToJson());
         }
     }

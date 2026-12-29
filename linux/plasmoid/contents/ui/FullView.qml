@@ -138,6 +138,12 @@ PlasmaExtras.Representation {
                         Layout.fillWidth: true
                     }
                 }
+
+                ResetsRow {
+                    Layout.fillWidth: true
+                    visible: section.modelData.resets !== null
+                    resets: section.modelData.resets
+                }
             }
         }
     }

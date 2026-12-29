@@ -25,7 +25,7 @@ public class SnapshotDocumentTests
 
     private static JsonElement Build(LidgetSettings settings, params ProviderSnapshot[] snapshots)
     {
-        var json = SnapshotDocument.Build(Providers, snapshots.ToDictionary(s => s.ProviderId), settings, Now).ToJson();
+        var json = SnapshotDocument.Build(Providers, snapshots.ToDictionary(s => s.ProviderId), settings, Now, TimeZoneInfo.Utc).ToJson();
         return JsonDocument.Parse(json).RootElement;
     }
 
@@ -153,12 +153,55 @@ public class SnapshotDocumentTests
     }
 
     [Fact]
+    public void HasTheBankedResetsInTheOrderOfTheirExpiry()
+    {
+        var resets = new ResetSummary(4, [
+            new BankedReset("late", "Weekly reset", 2, null, Now + TimeSpan.FromDays(4)),
+            new BankedReset("gone", null, 1, null, Now - TimeSpan.FromMinutes(1)),
+            new BankedReset("soon", null, 1, null, Now + TimeSpan.FromHours(5)),
+            new BankedReset("paused", "Paused", 1, null, null) { IsUsable = false },
+        ], Now);
+
+        var entry = Build(new LidgetSettings(), Claude(Session(30)) with { Resets = resets }).GetProperty("providers")[0].GetProperty("resets");
+
+        // The expired reset does not count.
+        Assert.Equal("3 available · next expires in 5h 0m", entry.GetProperty("text").GetString());
+        Assert.True(entry.GetProperty("expiringSoon").GetBoolean());
+        Assert.Equal(
+            ["Limit reset|Expires in 5h 0m|True", "Weekly reset × 2|Expires Nov 30, 12:00 PM|False", "Paused|Not usable now · No expiry time|False"],
+            entry.GetProperty("items").EnumerateArray().Select(i =>
+                $"{i.GetProperty("title").GetString()}|{i.GetProperty("expiryText").GetString()}|{i.GetProperty("expiringSoon").GetBoolean()}"));
+    }
+
+    [Fact]
+    public void ShowsOnlyTheCountWhenTheProviderGaveNoList()
+    {
+        var entry = Build(new LidgetSettings(), Claude(Session(30)) with { Resets = new ResetSummary(2, null, Now) })
+            .GetProperty("providers")[0].GetProperty("resets");
+
+        Assert.Equal("2 available", entry.GetProperty("text").GetString());
+        Assert.Equal(0, entry.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public void HasNoResetsEntryWithoutAnAvailableReset()
+    {
+        var expired = new ResetSummary(1, [new BankedReset("gone", null, 1, null, Now - TimeSpan.FromMinutes(1))], Now);
+
+        foreach (var resets in new[] { null, new ResetSummary(0, [], Now), expired })
+        {
+            var claude = Build(new LidgetSettings(), Claude(Session(30)) with { Resets = resets }).GetProperty("providers")[0];
+            Assert.Equal(JsonValueKind.Null, claude.GetProperty("resets").ValueKind);
+        }
+    }
+
+    [Fact]
     public void TheSameInputGivesTheSameJson()
     {
         var latest = new Dictionary<string, ProviderSnapshot> { [ProviderIds.Claude] = Claude(Session(30)) };
 
         Assert.Equal(
-            SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now).ToJson(),
-            SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now).ToJson());
+            SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now, TimeZoneInfo.Utc).ToJson(),
+            SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now, TimeZoneInfo.Utc).ToJson());
     }
 }

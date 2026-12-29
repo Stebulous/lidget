@@ -30,15 +30,17 @@ public sealed record SnapshotDocument(
     /// <summary>Builds the document for the enabled providers, in the order of <paramref name="providers"/>.</summary>
     /// <param name="providers">The ID and the display name of each provider.</param>
     /// <param name="latest">The last snapshot of each provider. A provider without a snapshot shows as loading.</param>
+    /// <param name="zone">The time zone of the expiry dates of banked resets.</param>
     public static SnapshotDocument Build(
         IEnumerable<(string Id, string Name)> providers,
         IReadOnlyDictionary<string, ProviderSnapshot> latest,
         LidgetSettings settings,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        TimeZoneInfo zone)
     {
         var entries = providers
             .Where(p => settings.IsProviderEnabled(p.Id))
-            .Select(p => ProviderEntry.Create(p.Id, p.Name, latest.GetValueOrDefault(p.Id), settings, now))
+            .Select(p => ProviderEntry.Create(p.Id, p.Name, latest.GetValueOrDefault(p.Id), settings, now, zone))
             .ToArray();
         return new SnapshotDocument(CurrentSchemaVersion, settings.UsageDisplay, settings.WidgetStyle, entries);
     }
@@ -50,6 +52,7 @@ public sealed record SnapshotDocument(
 /// <param name="HasProblem">Whether the popup shows <paramref name="StatusMessage"/> as a problem.</param>
 /// <param name="UpdatedText">For example "Updated 2 min ago", or empty when the provider has no limits.</param>
 /// <param name="Widget">The limit that the Bars style shows, selected by the widget metric.</param>
+/// <param name="Resets">The banked resets, or null when the account has none.</param>
 /// <param name="Tooltip">The text of the panel tooltip, one line for each item.</param>
 public sealed record ProviderEntry(
     string Id,
@@ -64,9 +67,10 @@ public sealed record ProviderEntry(
     RingEntry? SessionRing,
     RingEntry? WeeklyRing,
     IReadOnlyList<LimitEntry> Limits,
+    ResetsEntry? Resets,
     string Tooltip)
 {
-    internal static ProviderEntry Create(string id, string name, ProviderSnapshot? snapshot, LidgetSettings settings, DateTimeOffset now)
+    internal static ProviderEntry Create(string id, string name, ProviderSnapshot? snapshot, LidgetSettings settings, DateTimeOffset now, TimeZoneInfo zone)
     {
         var display = settings.UsageDisplay;
         var status = snapshot?.Status ?? ProviderStatus.Stale;
@@ -105,6 +109,7 @@ public sealed record ProviderEntry(
             RingEntry.Create(snapshot?.Limits.FirstOrDefault(l => l.Kind == LimitKind.Session), display),
             RingEntry.Create(snapshot?.Limits.FirstOrDefault(l => l.Kind == LimitKind.Weekly), display),
             limits,
+            ResetsEntry.Create(snapshot?.Resets, now, zone),
             string.Join('\n', lines));
     }
 }
@@ -176,6 +181,52 @@ public sealed record LimitEntry(
             window.ResetsAt,
             resetText,
             pace is null ? null : PaceEntry.Create(pace, display, now));
+    }
+}
+
+/// <summary>The banked resets of one provider. The Linux version shows them, but it cannot redeem them.</summary>
+/// <param name="Text">For example "2 available · next expires in 17d 14h".</param>
+/// <param name="ExpiringSoon">Whether a usable reset is in its last 24 hours.</param>
+/// <param name="Items">The resets, the next to expire first. Empty when the provider gave only the count.</param>
+public sealed record ResetsEntry(string Text, bool ExpiringSoon, IReadOnlyList<ResetEntry> Items)
+{
+    /// <summary>Returns null when there is no reset to show.</summary>
+    internal static ResetsEntry? Create(ResetSummary? summary, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (summary is null)
+        {
+            return null;
+        }
+
+        // A reset can expire between two refreshes, so the count follows the list, as in the Windows flyout.
+        var current = (summary.Resets ?? [])
+            .Where(r => r.Count > 0 && (r.ExpiresAt is not { } expires || expires > now))
+            .OrderBy(r => r.ExpiresAt ?? DateTimeOffset.MaxValue)
+            .ToArray();
+        var available = summary.Resets is null
+            ? summary.AvailableCount
+            : Math.Min(summary.AvailableCount, current.Where(r => r.IsUsable).Sum(r => r.Count));
+        if (available <= 0 && current.Length == 0)
+        {
+            return null;
+        }
+
+        var items = current.Select(r => ResetEntry.Create(r, now, zone)).ToArray();
+        return new ResetsEntry(ResetFormat.SummaryText(summary with { AvailableCount = available }, now), items.Any(i => i.ExpiringSoon), items);
+    }
+}
+
+/// <summary>One banked reset, for example "Limit reset × 2" and "Expires Nov 30, 2:08 PM".</summary>
+public sealed record ResetEntry(string Title, string ExpiryText, bool ExpiringSoon)
+{
+    internal static ResetEntry Create(BankedReset reset, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var title = ResetFormat.Title(reset.Title);
+        var expiry = ResetFormat.ExpiryText(reset.ExpiresAt, now, zone);
+        return new ResetEntry(
+            reset.Count > 1 ? $"{title} × {reset.Count}" : title,
+            reset.IsUsable ? expiry : $"Not usable now · {expiry}",
+            reset.IsUsable && reset.ExpiresAt is { } expires && expires - now <= ResetFormat.ExpiringSoon);
     }
 }
 
