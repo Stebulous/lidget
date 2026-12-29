@@ -16,6 +16,9 @@ public sealed record SetupPaths(string ConfigHome, string DataHome)
 
     public string DesktopEntry => Path.Combine(DataHome, "applications", DesktopNotifier.DesktopEntry + ".desktop");
 
+    /// <summary>The icon of the widget list, the notifications, and the desktop entry, in the user's icon theme folder.</summary>
+    public string Icon => Path.Combine(DataHome, "icons", "hicolor", "scalable", "apps", DesktopNotifier.Icon + ".svg");
+
     public string Plasmoid => Path.Combine(DataHome, "plasma", "plasmoids", PlasmoidId);
 
     public static SetupPaths FromEnvironment()

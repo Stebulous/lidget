@@ -89,7 +89,7 @@ PlasmoidItem {
         }
     }
 
-    Plasmoid.icon: "speedometer"
+    Plasmoid.icon: "io.github.stebulous.lidget"
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
     toolTipMainText: "Lidget"
     toolTipSubText: !running ? i18n("The Lidget service is not running")

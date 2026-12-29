@@ -100,7 +100,9 @@ static async Task<int> ServeAsync(string version)
     _ = Task.Run(() =>
     {
         var widgetLog = new StringWriter();
-        new Installer(SetupPaths.FromEnvironment(), new ProcessCommandRunner(), widgetLog).SyncWidget(PlasmoidPackage.Files(), installIfMissing: false);
+        var installer = new Installer(SetupPaths.FromEnvironment(), new ProcessCommandRunner(), widgetLog);
+        installer.SyncWidget(PlasmoidPackage.Files(), installIfMissing: false);
+        installer.SyncIcon(installIfMissing: false);
         if (widgetLog.ToString().Trim() is { Length: > 0 } text)
         {
             logger.LogInformation("{Text}", text);

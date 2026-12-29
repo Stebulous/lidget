@@ -54,7 +54,7 @@ PlasmaExtras.Representation {
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.gridUnit * 2
         visible: !root.running
-        iconName: "speedometer"
+        iconName: Plasmoid.icon
         text: i18n("The Lidget service is not running")
         explanation: i18n("Start it with: systemctl --user start lidget")
     }
@@ -63,7 +63,7 @@ PlasmaExtras.Representation {
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.gridUnit * 2
         visible: root.running && root.providers.length === 0
-        iconName: "speedometer"
+        iconName: Plasmoid.icon
         text: i18n("No provider is turned on")
         explanation: i18n("Turn on Claude or Codex in the settings.")
     }

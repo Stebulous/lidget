@@ -86,6 +86,8 @@ public class InstallerTests
         Assert.Contains("ExecStart=/opt/Lidget.AppImage serve", File.ReadAllText(paths.Unit));
         Assert.Contains("ExitType=cgroup", File.ReadAllText(paths.Unit));
         Assert.Contains("KillMode=mixed", File.ReadAllText(paths.Unit));
+        Assert.Contains("TimeoutStopSec=10", File.ReadAllText(paths.Unit));
+        Assert.StartsWith("<svg", File.ReadAllText(paths.Icon));
         Assert.Contains("RestartForceExitStatus=75", File.ReadAllText(paths.Unit));
         Assert.Contains("SystemdService=lidget.service", File.ReadAllText(paths.DBusService));
         Assert.Contains("NoDisplay=true", File.ReadAllText(paths.DesktopEntry));
@@ -146,11 +148,26 @@ public class InstallerTests
     public void TheServiceDoesNotInstallARemovedWidget()
     {
         using var dir = new TempDirectory();
-        var (installer, commands, _) = Create(dir);
+        var (installer, commands, paths) = Create(dir);
 
         Assert.True(installer.SyncWidget(Widget, installIfMissing: false));
+        installer.SyncIcon(installIfMissing: false);
 
         Assert.Empty(commands.Calls);
+        Assert.False(File.Exists(paths.Icon));
+    }
+
+    [Fact]
+    public void TheServiceAddsTheIconAfterAnUpdateFromAVersionWithoutIt()
+    {
+        using var dir = new TempDirectory();
+        var (installer, _, paths) = Create(dir);
+        installer.Setup("/opt/Lidget.AppImage", Widget);
+        File.Delete(paths.Icon);
+
+        installer.SyncIcon(installIfMissing: false);
+
+        Assert.Equal(PlasmoidPackage.Icon(), File.ReadAllText(paths.Icon));
     }
 
     [Fact]
@@ -166,6 +183,7 @@ public class InstallerTests
         Assert.False(File.Exists(paths.Unit));
         Assert.False(File.Exists(paths.DBusService));
         Assert.False(File.Exists(paths.DesktopEntry));
+        Assert.False(File.Exists(paths.Icon));
         Assert.False(Directory.Exists(paths.Plasmoid));
         Assert.False(commands.Enabled || commands.Active);
         Assert.True(Directory.Exists(data));
@@ -186,6 +204,7 @@ public class InstallerTests
         Assert.Contains(files, f => f.Path == "contents/images/lidget-claude.svg");
         var metadata = JsonDocument.Parse(files.Single(f => f.Path == "metadata.json").Content).RootElement;
         Assert.Equal(SetupPaths.PlasmoidId, metadata.GetProperty("KPlugin").GetProperty("Id").GetString());
+        Assert.Equal(Lidget.Daemon.Notifications.DesktopNotifier.Icon, metadata.GetProperty("KPlugin").GetProperty("Icon").GetString());
 
         // The widget warns when its version and the service version are different, so the binary stamps its version.
         Assert.Equal(PlasmoidPackage.Version(typeof(Installer).Assembly), metadata.GetProperty("KPlugin").GetProperty("Version").GetString());

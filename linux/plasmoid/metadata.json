@@ -8,7 +8,7 @@
         ],
         "Category": "System Information",
         "Description": "Shows the usage limits of Claude and Codex",
-        "Icon": "speedometer",
+        "Icon": "io.github.stebulous.lidget",
         "Id": "io.github.stebulous.lidget",
         "License": "MIT",
         "Name": "Lidget",

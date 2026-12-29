@@ -14,7 +14,8 @@ public sealed class DesktopNotifier(DBusConnection connection, ILogger<DesktopNo
     /// <summary>The name of the desktop file that <c>lidget setup</c> writes. KDE groups the notifications under it.</summary>
     public const string DesktopEntry = "io.github.Stebulous.Lidget";
 
-    public const string Icon = "speedometer";
+    /// <summary>The icon name. <c>lidget setup</c> installs the icon, and <c>metadata.json</c> of the widget uses the same name.</summary>
+    public const string Icon = "io.github.stebulous.lidget";
 
     private readonly ConcurrentDictionary<string, uint> _ids = new(StringComparer.Ordinal);
 

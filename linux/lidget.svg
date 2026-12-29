@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- The Rings style of the widget: the weekly limit outside, and the session limit inside. -->
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#232933"/>
+  <g fill="none" stroke-width="6" stroke-linecap="round">
+    <circle cx="32" cy="32" r="19" stroke="#414b5a"/>
+    <path d="M32 13A19 19 0 1 1 13 32" stroke="#5aa9f8"/>
+    <circle cx="32" cy="32" r="9.5" stroke="#414b5a"/>
+    <path d="M32 22.5A9.5 9.5 0 0 1 32 41.5" stroke="#e08a63"/>
+  </g>
+</svg>

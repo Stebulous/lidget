@@ -35,6 +35,14 @@ public static class PlasmoidPackage
         return files;
     }
 
+    /// <summary>The Lidget icon, an SVG document.</summary>
+    public static string Icon()
+    {
+        using var stream = typeof(PlasmoidPackage).Assembly.GetManifestResourceStream("lidget.svg")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
     /// <summary>The version of the binary without the build metadata, for example <c>0.3.0</c>.</summary>
     public static string Version(Assembly assembly) =>
         assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]

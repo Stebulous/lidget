@@ -23,6 +23,7 @@
   <ItemGroup>
     <!-- lidget setup installs the Plasma widget from these files (Linux plan decision L10). -->
     <EmbeddedResource Include="..\..\linux\plasmoid\**\*" LogicalName="plasmoid/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\linux\lidget.svg" LogicalName="lidget.svg" />
   </ItemGroup>
 
   <ItemGroup>

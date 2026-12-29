@@ -58,6 +58,8 @@ public sealed class Installer(SetupPaths paths, ICommandRunner commands, TextWri
             return 1;
         }
 
+        SyncIcon(installIfMissing: true);
+
         var unitChanged = WriteIfChanged(paths.Unit, SetupFiles.Unit(executable), "systemd unit");
         if (WriteIfChanged(paths.DBusService, SetupFiles.DBusService(executable), "D-Bus activation file"))
         {
@@ -105,7 +107,7 @@ public sealed class Installer(SetupPaths paths, ICommandRunner commands, TextWri
         }
 
         var removed = false;
-        foreach (var (path, what) in new[] { (paths.Unit, "systemd unit"), (paths.DBusService, "D-Bus activation file"), (paths.DesktopEntry, "desktop entry") })
+        foreach (var (path, what) in new[] { (paths.Unit, "systemd unit"), (paths.DBusService, "D-Bus activation file"), (paths.DesktopEntry, "desktop entry"), (paths.Icon, "icon") })
         {
             if (File.Exists(path))
             {
@@ -162,6 +164,18 @@ public sealed class Installer(SetupPaths paths, ICommandRunner commands, TextWri
         finally
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Writes the icon from the binary. The service calls it at start with <paramref name="installIfMissing"/> false:
+    /// it then writes the icon only when the widget is installed, so that an update from a version without the icon adds it.
+    /// </summary>
+    public void SyncIcon(bool installIfMissing)
+    {
+        if (installIfMissing || Directory.Exists(paths.Plasmoid))
+        {
+            WriteIfChanged(paths.Icon, PlasmoidPackage.Icon(), "icon");
         }
     }
 
