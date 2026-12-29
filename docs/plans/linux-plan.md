@@ -331,4 +331,17 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - Incident: the first stress test started the D-Bus activation file of the real installation.
   A second copy of 0.3.0 used the real data folder for 24 seconds, and it probably sent one Claude usage request. No rate limit followed.
   Set `HOME` and `XDG_DATA_HOME` before `dbus-run-session` to prevent this.
-- Open gates: T-L2.3, T-L2.4, and the Windows build of `Lidget.sln`. The Linux jobs in the workflows did not run yet.
+- Open gates at that time: T-L2.3, T-L2.4, and the Windows build of `Lidget.sln`. The next entry has the later results.
+
+### 2026-12-29 — T-L2.3 installed release candidate (0.4.0-rc.1, source of `467128b`, CI on `5160bbe`)
+
+- CI run 52495695144 passed on Windows (`Lidget.sln`) and on Linux (`Lidget.Linux.slnf`). This closes the gate "the Windows build and test of `Lidget.sln`".
+- Update: the installed 0.3.0 downloaded 0.4.0-rc.1 from a local `LIDGET_UPDATE_FEED`, and installed it at the next start.
+  The service changed the widget and added the icon. systemd started the new version 10 seconds later.
+- `lidget setup` wrote the unit with `TimeoutStopSec=10`. A second `lidget setup` changed nothing, and the process ID stayed the same.
+- A stop took 59 ms. After a restart of Plasma, the widget was in its panel position. Claude had status `ok`, and the log had no warning.
+- `UpdateSettings` rejected the threshold 200 with an error text, and `settings.json` did not change.
+- The feed variable was removed from the systemd user manager. The 0.3.0 AppImage is kept as a backup.
+- Not checked in the desktop: **Apply** in the real dialog, the popup in the panel, the notification icon, and a stop at sign-out.
+- Not checked with this version: `lidget remove`, and a first setup on an account without Lidget.
+- Open gates: the checks that are not done, T-L2.4, and the Linux job of the release workflow, which runs only for a tag.
