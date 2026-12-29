@@ -1,6 +1,6 @@
 # Lidget for Linux — Development plan
 
-> Status: Pending (open gates in the evidence log) · Planned: 2026-11-26 · Branch: `linux`
+> Status: Pending (open gates in the evidence log) · Planned: 2026-11-26 · Branch: `main` (`linux` until 2026-12-29)
 
 This plan covers a Linux version of Lidget for KDE Plasma 6 on Wayland.
 [The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D67.

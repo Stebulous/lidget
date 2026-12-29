@@ -1,6 +1,6 @@
 # Lidget for Linux
 
-This guide describes the Linux version of Lidget on the `linux` branch.
+This guide describes the Linux version of Lidget.
 The Linux version is a service and a Plasma widget for KDE Plasma 6.
 [The Linux plan](plans/linux-plan.md) records its decisions and the dated evidence.
 
