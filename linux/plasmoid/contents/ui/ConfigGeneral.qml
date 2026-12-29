@@ -47,6 +47,7 @@ KCM.SimpleKCM {
             widgetMetric: metric.currentValue,
             usageDisplay: display.currentValue,
             showPaceInTaskbar: pace.checked,
+            showResetsInTaskbar: resetDot.checked,
             notifyOnReset: notifyOnReset.checked,
             warnBeforeResetExpires: warnBeforeExpiry.checked,
             historyRetentionDays: retention.value,
@@ -186,6 +187,12 @@ KCM.SimpleKCM {
             enabled: style.currentValue === "bars"
             text: i18n("Show the even-pace marker on the bars")
             checked: page.settings.showPaceInTaskbar ?? true
+        }
+
+        QQC2.CheckBox {
+            id: resetDot
+            text: i18n("Show a dot on the logo when a banked reset is available")
+            checked: page.settings.showResetsInTaskbar ?? true
         }
 
         QQC2.ComboBox {

@@ -36,6 +36,13 @@ PlasmoidItem {
     property var pendingReset: ({ providerId: "", resetId: "" })
     property var resetError: ({ providerId: "", text: "" })
 
+    // The providers whose reset history is open, as { providerId: true }.
+    property var openResetHistory: ({})
+
+    function toggleResetHistory(providerId) {
+        openResetHistory = Object.assign({}, openResetHistory, { [providerId]: !openResetHistory[providerId] });
+    }
+
     function askForReset(providerId, resetId) {
         resetError = { providerId: "", text: "" };
         pendingReset = { providerId: providerId, resetId: resetId };

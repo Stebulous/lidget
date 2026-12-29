@@ -61,6 +61,11 @@ public static class UsageFormat
             : $"{mins}m";
     }
 
+    /// <summary>The caption of the cost estimates.</summary>
+    public static string CostNote(CostSummary summary) => summary.HasUnpricedModels
+        ? $"API-equivalent estimate. Some models are not priced: {string.Join(", ", summary.UnpricedModels)}."
+        : "API-equivalent estimate from local session logs";
+
     /// <summary>The name of a plan, for example "Max". Codex uses a ChatGPT plan, so its plans have that name.</summary>
     public static string PlanLabel(string providerId, string plan) => providerId == ProviderIds.Codex ? $"ChatGPT {plan}" : plan;
 

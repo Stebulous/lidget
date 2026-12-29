@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Lidget.Core.Models;
 using Lidget.Core.Resets;
+using Lidget.Core.Storage;
 
 namespace Lidget.Core.Formatting;
 
@@ -32,21 +33,18 @@ public sealed record SnapshotDocument(
     /// <param name="providers">The ID and the display name of each provider.</param>
     /// <param name="latest">The last snapshot of each provider. A provider without a snapshot shows as loading.</param>
     /// <param name="zone">The time zone of the expiry dates of banked resets.</param>
-    /// <param name="resetActivity">
-    /// The progress of a redemption for a provider ID, or null when the caller cannot redeem its resets. Without it,
-    /// no reset has <see cref="ResetEntry.CanUse"/>.
-    /// </param>
+    /// <param name="extras">Returns the data of a provider ID that is not in its snapshot.</param>
     public static SnapshotDocument Build(
         IEnumerable<(string Id, string Name)> providers,
         IReadOnlyDictionary<string, ProviderSnapshot> latest,
         LidgetSettings settings,
         DateTimeOffset now,
         TimeZoneInfo zone,
-        Func<string, ResetActivity?>? resetActivity = null)
+        Func<string, ProviderExtras>? extras = null)
     {
         var entries = providers
             .Where(p => settings.IsProviderEnabled(p.Id))
-            .Select(p => ProviderEntry.Create(p.Id, p.Name, latest.GetValueOrDefault(p.Id), settings, now, zone, resetActivity?.Invoke(p.Id)))
+            .Select(p => ProviderEntry.Create(p.Id, p.Name, latest.GetValueOrDefault(p.Id), settings, now, zone, extras?.Invoke(p.Id) ?? new ProviderExtras()))
             .ToArray();
         return new SnapshotDocument(CurrentSchemaVersion, settings.UsageDisplay, settings.WidgetStyle, entries);
     }
@@ -54,12 +52,32 @@ public sealed record SnapshotDocument(
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 }
 
+/// <summary>The data of one provider that is not in its <see cref="ProviderSnapshot"/>.</summary>
+/// <param name="ResetActivity">
+/// The progress of a redemption, or null when the caller cannot redeem the resets. Without it, no reset has
+/// <see cref="ResetEntry.CanUse"/>.
+/// </param>
+/// <param name="Costs">The cost estimate, or null when there is none.</param>
+/// <param name="ResetEvents">The newest reset events, the newest first.</param>
+public sealed record ProviderExtras(ResetActivity? ResetActivity = null, CostSummary? Costs = null, IReadOnlyList<ResetEvent>? ResetEvents = null);
+
+/// <summary>The mark for banked resets on the logo in the panel.</summary>
+public enum ResetDot
+{
+    None,
+    Available,
+
+    /// <summary>A usable reset is in its last 24 hours.</summary>
+    ExpiringSoon,
+}
+
 /// <summary>One provider in the <see cref="SnapshotDocument"/>.</summary>
 /// <param name="HasProblem">Whether the popup shows <paramref name="StatusMessage"/> as a problem.</param>
 /// <param name="Title">The name with the plan, for example "Claude Max" or "ChatGPT Plus".</param>
 /// <param name="UpdatedText">For example "Updated 2 min ago", or empty when the provider has no limits.</param>
 /// <param name="Widget">The limit that the Bars style shows, selected by the widget metric.</param>
-/// <param name="Resets">The banked resets, or null when the account has none.</param>
+/// <param name="Costs">The cost estimate, or null when there is none.</param>
+/// <param name="Resets">The banked resets and their history, or null when there is nothing to show.</param>
 /// <param name="Tooltip">The text of the panel tooltip, one line for each item.</param>
 public sealed record ProviderEntry(
     string Id,
@@ -75,10 +93,12 @@ public sealed record ProviderEntry(
     RingEntry? SessionRing,
     RingEntry? WeeklyRing,
     IReadOnlyList<LimitEntry> Limits,
+    CostsEntry? Costs,
     ResetsEntry? Resets,
+    ResetDot ResetDot,
     string Tooltip)
 {
-    internal static ProviderEntry Create(string id, string name, ProviderSnapshot? snapshot, LidgetSettings settings, DateTimeOffset now, TimeZoneInfo zone, ResetActivity? resetActivity)
+    internal static ProviderEntry Create(string id, string name, ProviderSnapshot? snapshot, LidgetSettings settings, DateTimeOffset now, TimeZoneInfo zone, ProviderExtras extras)
     {
         var display = settings.UsageDisplay;
         var status = snapshot?.Status ?? ProviderStatus.Stale;
@@ -105,6 +125,11 @@ public sealed record ProviderEntry(
             lines.Add(message!);
         }
 
+        var resets = ResetsEntry.Create(snapshot, display, now, zone, extras);
+        var dot = !settings.ShowResetsInTaskbar || resets is not { AvailableCount: > 0 } ? ResetDot.None
+            : resets.ExpiringSoon ? ResetDot.ExpiringSoon
+            : ResetDot.Available;
+
         return new ProviderEntry(
             id,
             name,
@@ -119,7 +144,9 @@ public sealed record ProviderEntry(
             RingEntry.Create(snapshot?.Limits.FirstOrDefault(l => l.Kind == LimitKind.Session), display),
             RingEntry.Create(snapshot?.Limits.FirstOrDefault(l => l.Kind == LimitKind.Weekly), display),
             limits,
-            ResetsEntry.Create(snapshot, display, now, zone, resetActivity),
+            CostsEntry.Create(extras.Costs),
+            resets,
+            dot,
             string.Join('\n', lines));
     }
 }
@@ -194,28 +221,45 @@ public sealed record LimitEntry(
     }
 }
 
-/// <summary>The banked resets of one provider, and the progress of a redemption.</summary>
+/// <summary>The cost estimate of one provider, for example "$1.25" for each period.</summary>
+public sealed record CostsEntry(string Today, string Last7Days, string Last30Days, string Note)
+{
+    internal static CostsEntry? Create(CostSummary? costs) => costs is null
+        ? null
+        : new CostsEntry(UsageFormat.Usd(costs.Today), UsageFormat.Usd(costs.Last7Days), UsageFormat.Usd(costs.Last30Days), UsageFormat.CostNote(costs));
+}
+
+/// <summary>The banked resets of one provider, their history, and the progress of a redemption.</summary>
+/// <param name="AvailableCount">The number of resets that the account can use now.</param>
 /// <param name="Text">For example "2 available · next expires in 17d 14h".</param>
 /// <param name="ExpiringSoon">Whether a usable reset is in its last 24 hours.</param>
 /// <param name="Items">The resets, the next to expire first. Empty when the provider gave only the count.</param>
 /// <param name="UsageText">The session and weekly limits for the confirmation, for example "Session 40% left · Weekly 70% left".</param>
 /// <param name="IsRedeeming">Whether a redemption runs now.</param>
 /// <param name="Message">The result of the last redemption, or null.</param>
+/// <param name="History">The newest reset events, the newest first.</param>
 public sealed record ResetsEntry(
+    int AvailableCount,
     string Text,
     bool ExpiringSoon,
     IReadOnlyList<ResetEntry> Items,
     string UsageText,
     bool IsRedeeming,
-    string? Message)
+    string? Message,
+    IReadOnlyList<ResetEventEntry> History)
 {
-    /// <summary>Returns null when there is no reset, no redemption, and no result to show.</summary>
-    internal static ResetsEntry? Create(ProviderSnapshot? snapshot, UsageDisplay display, DateTimeOffset now, TimeZoneInfo zone, ResetActivity? activity)
+    /// <summary>The history list has this number of events at most, as on Windows.</summary>
+    public const int HistoryLength = 8;
+
+    /// <summary>Returns null when there is no reset, no redemption, no result, and no history to show.</summary>
+    internal static ResetsEntry? Create(ProviderSnapshot? snapshot, UsageDisplay display, DateTimeOffset now, TimeZoneInfo zone, ProviderExtras extras)
     {
+        var activity = extras.ResetActivity;
+        var history = (extras.ResetEvents ?? []).Take(HistoryLength).Select(e => ResetEventEntry.Create(e, zone)).ToArray();
         var isRedeeming = activity?.IsRunning == true;
 
         // The last reset can be gone after its use, and the popup must still show the result.
-        var hasActivity = isRedeeming || activity?.Message is not null;
+        var hasActivity = isRedeeming || activity?.Message is not null || history.Length > 0;
         if (snapshot?.Resets is null && !hasActivity)
         {
             return null;
@@ -238,12 +282,14 @@ public sealed record ResetsEntry(
 
         var items = current.Select(r => ResetEntry.Create(r, now, zone, canRedeem: activity is { IsRunning: false })).ToArray();
         return new ResetsEntry(
+            available,
             ResetFormat.SummaryText(summary with { AvailableCount = available }, now),
             items.Any(i => i.ExpiringSoon),
             items,
             ResetFormat.UsageText(snapshot?.Limits ?? [], display),
             isRedeeming,
-            activity?.Message);
+            activity?.Message,
+            history);
     }
 }
 
@@ -265,6 +311,13 @@ public sealed record ResetEntry(string Id, string Title, string ExpiryText, bool
             canRedeem && reset.CanUseAt(now),
             $"Use {title} now?");
     }
+}
+
+/// <summary>One line of the reset history, for example "Nov 6, 5:51 PM", "Expired", and "Limit reset".</summary>
+public sealed record ResetEventEntry(string TimeText, string Text, string Title)
+{
+    internal static ResetEventEntry Create(ResetEvent item, TimeZoneInfo zone) =>
+        new(ResetFormat.DateText(item.OccurredAt, zone), ResetFormat.EventText(item.Kind), ResetFormat.Title(item.Title));
 }
 
 /// <summary>The pace of one limit.</summary>

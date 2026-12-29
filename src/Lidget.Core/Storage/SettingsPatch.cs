@@ -37,6 +37,7 @@ public static class SettingsPatch
         ["widgetStyle"] = new(Kind.Enum, EnumType: typeof(WidgetStyle)),
         ["usageDisplay"] = new(Kind.Enum, EnumType: typeof(UsageDisplay)),
         ["showPaceInTaskbar"] = new(Kind.Boolean),
+        ["showResetsInTaskbar"] = new(Kind.Boolean),
         ["notificationThresholds"] = new(Kind.Thresholds, 1, 100),
         ["notifyOnReset"] = new(Kind.Boolean),
         ["warnBeforeResetExpires"] = new(Kind.Boolean),

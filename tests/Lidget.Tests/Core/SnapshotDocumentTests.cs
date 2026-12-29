@@ -2,6 +2,7 @@ using System.Text.Json;
 using Lidget.Core.Formatting;
 using Lidget.Core.Models;
 using Lidget.Core.Resets;
+using Lidget.Core.Storage;
 
 namespace Lidget.Tests.Core;
 
@@ -251,12 +252,62 @@ public class SnapshotDocumentTests
         Assert.Equal("The limits were reset.", entry.GetProperty("message").GetString());
     }
 
+    [Fact]
+    public void HasTheCostEstimate()
+    {
+        var costs = new CostSummary(1.25m, 20m, 1234.5m, "USD");
+        var claude = BuildWith(new LidgetSettings(), null, new ProviderExtras(Costs: costs));
+
+        Assert.Equal(
+            ["$1.25", "$20.00", "$1,235", "API-equivalent estimate from local session logs"],
+            new[] { "today", "last7Days", "last30Days", "note" }.Select(k => claude.GetProperty("costs").GetProperty(k).GetString()));
+
+        claude = BuildWith(new LidgetSettings(), null, new ProviderExtras(Costs: costs with { UnpricedModels = ["new-model"] }));
+        Assert.Equal("API-equivalent estimate. Some models are not priced: new-model.", claude.GetProperty("costs").GetProperty("note").GetString());
+
+        Assert.Equal(JsonValueKind.Null, BuildWith(new LidgetSettings(), null, new ProviderExtras()).GetProperty("costs").ValueKind);
+    }
+
+    [Fact]
+    public void HasTheNewestResetEventsWithoutAnAvailableReset()
+    {
+        var events = Enumerable.Range(0, 10)
+            .Select(i => new ResetEvent(ProviderIds.Claude, "a", i == 0 ? ResetEventKind.Expired : ResetEventKind.Seen, null, null, Now - TimeSpan.FromDays(i)))
+            .ToArray();
+
+        var resets = BuildWith(new LidgetSettings(), null, new ProviderExtras(ResetEvents: events)).GetProperty("resets");
+
+        Assert.Equal("None available", resets.GetProperty("text").GetString());
+        Assert.Equal(ResetsEntry.HistoryLength, resets.GetProperty("history").GetArrayLength());
+        var first = resets.GetProperty("history")[0];
+        Assert.Equal("Nov 26, 12:00 PM|Expired|Limit reset", $"{first.GetProperty("timeText")}|{first.GetProperty("text")}|{first.GetProperty("title")}");
+    }
+
+    [Theory]
+    [InlineData(1, 48, true, "available")]
+    [InlineData(1, 5, true, "expiringSoon")]
+    [InlineData(1, 5, false, "none")]
+    [InlineData(0, 5, true, "none")]
+    public void MarksAnAvailableResetInThePanel(int count, int hours, bool show, string dot)
+    {
+        var resets = Resets(new BankedReset("a", null, count, null, Now + TimeSpan.FromHours(hours)));
+
+        Assert.Equal(dot, BuildWith(new LidgetSettings { ShowResetsInTaskbar = show }, resets, new ProviderExtras()).GetProperty("resetDot").GetString());
+    }
+
+    private static JsonElement BuildWith(LidgetSettings settings, ResetSummary? resets, ProviderExtras extras)
+    {
+        var latest = new Dictionary<string, ProviderSnapshot> { [ProviderIds.Claude] = Claude(Session(30)) with { Resets = resets } };
+        return JsonDocument.Parse(SnapshotDocument.Build(Providers, latest, settings, Now, TimeZoneInfo.Utc, _ => extras).ToJson())
+            .RootElement.GetProperty("providers")[0];
+    }
+
     private static ResetSummary Resets(params BankedReset[] resets) => new(resets.Where(r => r.IsUsable).Sum(r => r.Count), resets, Now);
 
     private static JsonElement BuildResets(ResetSummary? resets, ResetActivity? activity, params LimitWindow[] limits)
     {
         var latest = new Dictionary<string, ProviderSnapshot> { [ProviderIds.Claude] = Claude(limits) with { Resets = resets } };
-        var json = SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now, TimeZoneInfo.Utc, _ => activity).ToJson();
+        var json = SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now, TimeZoneInfo.Utc, _ => new ProviderExtras(activity)).ToJson();
         return JsonDocument.Parse(json).RootElement.GetProperty("providers")[0].GetProperty("resets");
     }
 

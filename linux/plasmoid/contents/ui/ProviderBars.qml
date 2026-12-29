@@ -19,6 +19,13 @@ RowLayout {
         color: Kirigami.Theme.textColor
         Layout.preferredWidth: Kirigami.Units.iconSizes.small
         Layout.preferredHeight: Kirigami.Units.iconSizes.small
+
+        ResetDot {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: -2
+            dot: bars.provider.resetDot ?? "none"
+        }
     }
 
     MeterBar {

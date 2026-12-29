@@ -177,9 +177,7 @@ public sealed partial class ProviderViewModel : ObservableObject
         CostToday = UsageFormat.Usd(summary.Today);
         Cost7Days = UsageFormat.Usd(summary.Last7Days);
         Cost30Days = UsageFormat.Usd(summary.Last30Days);
-        CostNote = summary.HasUnpricedModels
-            ? $"API-equivalent estimate. Some models are not priced: {string.Join(", ", summary.UnpricedModels)}."
-            : "API-equivalent estimate from local session logs";
+        CostNote = UsageFormat.CostNote(summary);
     }
 
     /// <summary>Applies the widget metric, the display mode, the pace setting, and the reset dot setting, and shows the current data with them.</summary>

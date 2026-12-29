@@ -146,6 +146,12 @@ PlasmaExtras.Representation {
                         }
                     }
 
+                    CostRow {
+                        Layout.fillWidth: true
+                        visible: costs !== null
+                        costs: section.modelData.costs ?? null
+                    }
+
                     ResetsRow {
                         Layout.fillWidth: true
                         visible: section.modelData.resets !== null
@@ -154,6 +160,8 @@ PlasmaExtras.Representation {
                         error: root.resetError.providerId === section.modelData.id ? root.resetError.text : ""
                         onUseRequested: resetId => root.askForReset(section.modelData.id, resetId)
                         onCanceled: root.forgetReset()
+                        historyOpen: root.openResetHistory[section.modelData.id] === true
+                        onHistoryToggled: root.toggleResetHistory(section.modelData.id)
                         onConfirmed: resetId => root.redeemReset(section.modelData.id, resetId)
                     }
                 }

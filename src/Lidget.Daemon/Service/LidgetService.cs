@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using Lidget.Core;
+using Lidget.Core.Costs;
 using Lidget.Core.Formatting;
 using Lidget.Core.Models;
 using Lidget.Core.Notifications;
@@ -11,14 +13,15 @@ using Lidget.Daemon.Notifications;
 using Lidget.Providers;
 using Lidget.Providers.Claude;
 using Lidget.Providers.Codex;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
 namespace Lidget.Daemon.Service;
 
 /// <summary>
 /// The Linux host of the providers (Linux plan task T-L1.2). It creates the same objects as <c>App.xaml.cs</c> on
-/// Windows, without the views, the cost tracker, and the statusline feed. It publishes the
-/// <see cref="SnapshotDocument"/> and the settings on the bus.
+/// Windows, without the views and the statusline feed. It publishes the <see cref="SnapshotDocument"/> and the
+/// settings on the bus.
 /// </summary>
 public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
 {
@@ -40,8 +43,14 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     private readonly HistoryStore _history;
     private readonly ThresholdEvaluator _thresholds;
     private readonly ResetUse _resetUse;
+    private readonly ConcurrentDictionary<string, IReadOnlyList<ResetEvent>> _resetEvents = new(StringComparer.Ordinal);
+    private readonly CostTracker? _costs;
+    private CostCache? _costCache;
     private readonly Lock _publishGate = new();
     private readonly CancellationTokenSource _stopping = new();
+
+    // The token stays usable after the source is disposed, for a late call on the bus.
+    private readonly CancellationToken _stopToken;
     private LidgetBusObject? _bus;
     private DesktopNotifier? _notifier;
     private Task? _rebuildLoop;
@@ -51,6 +60,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     public LidgetService(ILoggerFactory loggers, TimeProvider time, Action<string> enterStopStep)
     {
         _enterStopStep = enterStopStep;
+        _stopToken = _stopping.Token;
         _loggers = loggers;
         _logger = loggers.CreateLogger("Lidget");
         _time = time;
@@ -89,6 +99,12 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         // The reset history and the expiry warnings (plan decision L4).
         var resetTracker = new ResetTracker(_history, time, loggers.CreateLogger<ResetTracker>());
         _scheduler.SnapshotPublished += (_, snapshot) => resetTracker.Apply(snapshot);
+        resetTracker.Changed += (_, _) =>
+        {
+            LoadResetEvents();
+            PublishSnapshot();
+        };
+        LoadResetEvents();
         var resetWarnings = new ResetExpiryEvaluator(
             ResetExpiryEvaluator.DefaultStatePath,
             () => _settings.Current,
@@ -110,8 +126,14 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
             () => _settings.Current,
             DisplayName,
             time,
-            _stopping.Token);
+            _stopToken);
         _resetUse.Changed += (_, _) => PublishSnapshot();
+
+        _costs = CreateCostTracker();
+        if (_costs is not null)
+        {
+            _costs.CostsUpdated += (_, _) => PublishSnapshot();
+        }
 
         _scheduler.SnapshotPublished += (_, _) => PublishSnapshot();
         _settings.Changed += (_, settings) => OnSettingsChanged(settings);
@@ -130,6 +152,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     {
         SyncT3CodeFeed(_settings.Current);
         _scheduler.Start();
+        _costs?.Start();
         _rebuildLoop = Task.Run(() => RebuildLoopAsync(_stopping.Token));
     }
 
@@ -144,6 +167,10 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         }
 
         _ = RunAsync(_scheduler.RefreshStaleAsync(StaleAge), "refresh of old data");
+        if (_costs is not null)
+        {
+            _ = RunAsync(_costs.ScanIfStaleAsync(StaleAge, _stopToken), "cost scan");
+        }
     }
 
     public string RedeemReset(string providerId, string resetId) => _resetUse.Start(providerId, resetId);
@@ -183,10 +210,48 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         {
             return HistoryDocument.Build(_history.QueryLast(span, now), DisplayName, _settings.Current, now, span, _time.LocalTimeZone).ToJson();
         }
-        catch (Microsoft.Data.Sqlite.SqliteException ex)
+        catch (SqliteException ex)
         {
             _logger.LogWarning(ex, "Could not read the history");
             return string.Empty;
+        }
+    }
+
+    /// <summary>Creates the local cost estimates, or returns null when the cache or the pricing table cannot load.</summary>
+    private CostTracker? CreateCostTracker()
+    {
+        PricingTable pricing;
+        try
+        {
+            pricing = PricingTable.LoadDefault();
+            _costCache = CostCache.CreateDefault();
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Cost estimates are off: could not load the pricing table or the cost cache");
+            return null;
+        }
+
+        ICostSource[] sources =
+        [
+            new ClaudeLogScanner(_costCache, pricing, logger: _loggers.CreateLogger<ClaudeLogScanner>()),
+            new CodexLogScanner(_costCache, pricing, logger: _loggers.CreateLogger<CodexLogScanner>()),
+        ];
+        return new CostTracker(sources, () => _settings.Current, _time, _loggers.CreateLogger<CostTracker>());
+    }
+
+    private void LoadResetEvents()
+    {
+        try
+        {
+            foreach (var provider in _providers)
+            {
+                _resetEvents[provider.Id] = _history.QueryResetEvents(provider.Id, ResetsEntry.HistoryLength);
+            }
+        }
+        catch (SqliteException ex)
+        {
+            _logger.LogWarning(ex, "Could not read the reset history");
         }
     }
 
@@ -251,7 +316,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
                 _settings.Current,
                 _time.GetUtcNow(),
                 _time.LocalTimeZone,
-                _resetUse.Activity);
+                id => new ProviderExtras(_resetUse.Activity(id), _costs?.Latest.GetValueOrDefault(id), _resetEvents.GetValueOrDefault(id)));
             _bus.SetProperty("Snapshot", document.ToJson());
         }
     }
@@ -292,6 +357,12 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
             await _rebuildLoop.ConfigureAwait(false);
         }
 
+        if (_costs is not null)
+        {
+            _enterStopStep("cost scan");
+            await _costs.DisposeAsync().ConfigureAwait(false);
+        }
+
         try
         {
             _enterStopStep("refresh loop");
@@ -311,6 +382,8 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
 
         _enterStopStep("T3 Code feed");
         _t3CodeSource.Dispose();
+        _enterStopStep("cost cache");
+        _costCache?.Dispose();
         _enterStopStep("history");
         _history.Dispose();
         _enterStopStep("HTTP client");

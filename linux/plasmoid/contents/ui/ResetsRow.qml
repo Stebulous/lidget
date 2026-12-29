@@ -1,4 +1,5 @@
-// The banked resets of one provider: the count, each reset with its expiry, and the confirmation of a redemption.
+// The banked resets of one provider: the count, each reset with its expiry, the confirmation of a redemption, and
+// the history of the resets.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents
@@ -17,6 +18,9 @@ ColumnLayout {
     // The error of the last request that the service did not start, or empty.
     property string error: ""
 
+    property bool historyOpen: false
+    readonly property var history: resets?.history ?? []
+
     // The reset that waits, or null when it is gone or the user cannot use it now.
     readonly property var pending: (resets?.items ?? []).find(i => i.canUse && i.id === pendingId) ?? null
 
@@ -27,6 +31,7 @@ ColumnLayout {
     signal canceled
     // The user confirmed. Only this signal can cause a redemption.
     signal confirmed(string resetId)
+    signal historyToggled
 
     spacing: Kirigami.Units.smallSpacing
 
@@ -43,6 +48,16 @@ ColumnLayout {
             font: Kirigami.Theme.smallFont
             color: row.resets?.expiringSoon ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
         }
+    }
+
+    // The provider can give the count without the list.
+    PlasmaComponents.Label {
+        visible: (row.resets?.availableCount ?? 0) > 0 && row.resets.items.length === 0
+        text: i18n("The list of resets is not available now. Open the popup again in a moment.")
+        opacity: 0.7
+        font: Kirigami.Theme.smallFont
+        wrapMode: Text.Wrap
+        Layout.fillWidth: true
     }
 
     Repeater {
@@ -176,5 +191,39 @@ ColumnLayout {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         Layout.fillWidth: true
+    }
+
+    PlasmaComponents.ToolButton {
+        objectName: "historyButton"
+        visible: row.history.length > 0
+        text: row.historyOpen ? i18n("Hide the reset history") : i18n("Show the reset history")
+        icon.name: row.historyOpen ? "arrow-up" : "arrow-down"
+        font: Kirigami.Theme.smallFont
+        onClicked: row.historyToggled()
+    }
+
+    Repeater {
+        model: row.historyOpen ? row.history : []
+        delegate: RowLayout {
+            id: event
+
+            required property var modelData
+
+            Layout.fillWidth: true
+
+            PlasmaComponents.Label {
+                text: event.modelData.text + " · " + event.modelData.title
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font: Kirigami.Theme.smallFont
+                Layout.fillWidth: true
+            }
+
+            PlasmaComponents.Label {
+                text: event.modelData.timeText
+                opacity: 0.7
+                font: Kirigami.Theme.smallFont
+            }
+        }
     }
 }

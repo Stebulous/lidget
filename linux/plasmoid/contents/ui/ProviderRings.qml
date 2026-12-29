@@ -72,4 +72,10 @@ Item {
         isMask: root.logoIsMask(rings.provider.id)
         color: Kirigami.Theme.textColor
     }
+
+    ResetDot {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        dot: rings.provider.resetDot ?? "none"
+    }
 }
