@@ -31,6 +31,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     private readonly ILoggerFactory _loggers;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
+    private readonly Action<string> _enterStopStep;
     private readonly HttpClient _http;
     private readonly SettingsStore _settings;
     private readonly ClaudeT3CodeSource _t3CodeSource;
@@ -44,8 +45,10 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     private Task? _rebuildLoop;
     private bool _t3CodeWatching;
 
-    public LidgetService(ILoggerFactory loggers, TimeProvider time)
+    /// <param name="enterStopStep">Gets the name of each step of the stop, for <see cref="StopDeadline"/>.</param>
+    public LidgetService(ILoggerFactory loggers, TimeProvider time, Action<string> enterStopStep)
     {
+        _enterStopStep = enterStopStep;
         _loggers = loggers;
         _logger = loggers.CreateLogger("Lidget");
         _time = time;
@@ -226,6 +229,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _enterStopStep("snapshot loop");
         await _stopping.CancelAsync().ConfigureAwait(false);
         if (_rebuildLoop is not null)
         {
@@ -234,11 +238,13 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
 
         try
         {
+            _enterStopStep("refresh loop");
             await _scheduler.DisposeAsync().ConfigureAwait(false);
 
             // The Codex provider stops the codex app-server process tree.
             foreach (var provider in _providers)
             {
+                _enterStopStep(provider.Id + " provider");
                 await provider.DisposeAsync().ConfigureAwait(false);
             }
         }
@@ -247,9 +253,13 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
             _logger.LogWarning(ex, "Error while stopping providers");
         }
 
+        _enterStopStep("T3 Code feed");
         _t3CodeSource.Dispose();
+        _enterStopStep("history");
         _history.Dispose();
+        _enterStopStep("HTTP client");
         _http.Dispose();
         _stopping.Dispose();
+        _enterStopStep("D-Bus connection and process exit");
     }
 }

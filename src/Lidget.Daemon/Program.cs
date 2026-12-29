@@ -59,6 +59,7 @@ static async Task<int> ServeAsync(string version)
         return UpdateService.UpdateExitCode;
     }
 
+    var deadline = new StopDeadline(logger);
     using var stop = new CancellationTokenSource();
     using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
     {
@@ -80,7 +81,7 @@ static async Task<int> ServeAsync(string version)
     using var connection = new DBusConnection(address);
     await connection.ConnectAsync();
 
-    await using var service = new LidgetService(loggers, TimeProvider.System);
+    await using var service = new LidgetService(loggers, TimeProvider.System, deadline.Enter);
     var bus = new LidgetBusObject(connection, version, service);
     service.Attach(bus, new DesktopNotifier(connection, loggers.CreateLogger<DesktopNotifier>()));
     connection.AddMethodHandler(bus);
@@ -116,7 +117,10 @@ static async Task<int> ServeAsync(string version)
         logger.LogWarning("The session bus closed. Lidget stops.");
     }
 
+    // The updater and the service stop when this method returns. A stop that hangs ends at the deadline.
     logger.LogInformation("Stopping");
+    deadline.Start();
+    deadline.Enter("update check");
     return 0;
 }
 

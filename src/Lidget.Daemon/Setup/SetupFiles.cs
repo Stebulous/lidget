@@ -37,6 +37,7 @@ public static class SetupFiles
     /// <c>codex app-server</c> stops when its input closes, so a crash leaves no process in the group.
     /// <c>KillMode=mixed</c> sends the stop signal only to the service. The FUSE process of the AppImage must serve the
     /// files of the service until it stops, or the service crashes with SIGBUS. It stops itself after the service.
+    /// <c>TimeoutStopSec</c> is the limit if <see cref="Service.StopDeadline"/> cannot end the service.
     /// </summary>
     public static string Unit(string executable) => $"""
         [Unit]
@@ -52,6 +53,7 @@ public static class SetupFiles
         ExecStart={Quote(executable)} serve
         Restart=on-failure
         RestartSec=10
+        TimeoutStopSec=10
         SuccessExitStatus={Updates.UpdateService.UpdateExitCode}
         RestartForceExitStatus={Updates.UpdateService.UpdateExitCode}
 
