@@ -22,9 +22,6 @@ public sealed record HistoryLegendItem(string Text, Brush Stroke, bool Dashed);
 /// <summary>Usage history chart for the last 24 hours or 7 days (plan task T3.2).</summary>
 public sealed partial class HistoryViewModel : ObservableObject
 {
-    /// <summary>A longer pause between readings breaks the line, so that missing data is visible.</summary>
-    private static readonly TimeSpan GapThreshold = TimeSpan.FromMinutes(45);
-
     private readonly HistoryStore _store;
     private readonly TimeProvider _time;
     private readonly Func<string, string> _providerName;
@@ -200,7 +197,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         DateTimeOffset? previous = null;
         foreach (var point in points)
         {
-            if (previous is { } p && point.ObservedAt - p > GapThreshold)
+            if (previous is { } p && point.ObservedAt - p > HistoryDocument.GapThreshold)
             {
                 values.Add(new DateTimePoint(p.LocalDateTime.AddTicks(1), null));
             }

@@ -26,7 +26,7 @@ PlasmoidItem {
         try {
             return JSON.parse(text || "{}");
         } catch (e) {
-            console.warn("lidget: the Snapshot property is not valid JSON");
+            console.warn("lidget: the answer of the service is not valid JSON");
             return {};
         }
     }
@@ -50,12 +50,15 @@ PlasmoidItem {
     function redeemReset(providerId, resetId) {
         forgetReset();
         call("RedeemReset", [providerId, resetId], error => {
+            // The text is empty when the redemption started.
             resetError = { providerId: providerId, text: error };
+        }, () => {
+            resetError = { providerId: providerId, text: i18n("Lidget did not answer. Look at the limits before you try again.") };
         });
     }
 
-    // onError gets the error text of the service, or a text for a failed call.
-    function call(member, args, onError) {
+    // onReply gets the string that the method returns, or an empty string. onFailure runs when the call failed.
+    function call(member, args, onReply, onFailure) {
         DBus.SessionBus.asyncCall({
             service: serviceName,
             path: objectPath,
@@ -64,14 +67,13 @@ PlasmoidItem {
             arguments: args ?? [],
         // Both callbacks get the DBusPendingReply, not the return value.
         }, reply => {
-            const error = reply.value?.value ?? "";
-            if (onError && error !== "") {
-                onError(error);
+            if (onReply) {
+                onReply(reply.value?.value ?? "");
             }
         }, reply => {
             console.warn("lidget:", member, "failed:", reply.error.message);
-            if (onError) {
-                onError(i18n("Lidget did not answer. Look at the limits before you try again."));
+            if (onFailure) {
+                onFailure();
             }
         });
     }

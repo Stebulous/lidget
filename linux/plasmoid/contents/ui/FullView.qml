@@ -1,4 +1,4 @@
-// The popup: each provider with its limits, reset times, pace, and status, and the refresh button.
+// The popup: each provider with its limits, reset times, pace, and status, the usage history, and the refresh button.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
@@ -10,7 +10,7 @@ PlasmaExtras.Representation {
 
     // The height follows the content. Plasma restores a saved popup size, which can be too small after a change.
     readonly property real fitHeight: root.running && root.providers.length > 0
-        ? implicitHeaderHeight + column.implicitHeight + Kirigami.Units.largeSpacing * 2
+        ? Math.min(implicitHeaderHeight + scroll.contentHeight, Screen.desktopAvailableHeight * 0.85)
         : Kirigami.Units.gridUnit * 12
 
     Layout.minimumWidth: Kirigami.Units.gridUnit * 20
@@ -68,86 +68,127 @@ PlasmaExtras.Representation {
         explanation: i18n("Turn on Claude or Codex in the settings.")
     }
 
-    ColumnLayout {
-        id: column
+    // The popup scrolls only when its content is higher than the screen.
+    PlasmaComponents.ScrollView {
+        id: scroll
         visible: root.running
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: Kirigami.Units.largeSpacing
-        spacing: Kirigami.Units.largeSpacing
+        anchors.fill: parent
+        contentWidth: availableWidth
+        contentHeight: column.implicitHeight + Kirigami.Units.largeSpacing * 2
+        PlasmaComponents.ScrollBar.horizontal.policy: PlasmaComponents.ScrollBar.AlwaysOff
 
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: root.versionMismatch
-            type: Kirigami.MessageType.Warning
-            text: i18n("The widget is version %1 and the service is version %2. Sign out and sign in again, or restart Plasma.", root.widgetVersion, root.serviceVersion)
-        }
+        ColumnLayout {
+            id: column
+            x: Kirigami.Units.largeSpacing
+            y: Kirigami.Units.largeSpacing
+            width: scroll.availableWidth - Kirigami.Units.largeSpacing * 2
+            spacing: Kirigami.Units.largeSpacing
 
-        Repeater {
-            model: root.providers
-            delegate: ColumnLayout {
-                id: section
-
-                required property var modelData
-                required property int index
-
+            Kirigami.InlineMessage {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                visible: root.versionMismatch
+                type: Kirigami.MessageType.Warning
+                text: i18n("The widget is version %1 and the service is version %2. Sign out and sign in again, or restart Plasma.", root.widgetVersion, root.serviceVersion)
+            }
 
-                Kirigami.Separator {
-                    visible: section.index > 0
+            Repeater {
+                model: root.providers
+                delegate: ColumnLayout {
+                    id: section
+
+                    required property var modelData
+                    required property int index
+
                     Layout.fillWidth: true
-                    Layout.bottomMargin: Kirigami.Units.smallSpacing
-                }
+                    spacing: Kirigami.Units.smallSpacing
 
-                RowLayout {
-                    Layout.fillWidth: true
-
-                    Kirigami.Icon {
-                        source: root.logo(section.modelData.id)
-                        isMask: root.logoIsMask(section.modelData.id)
-                        color: Kirigami.Theme.textColor
-                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                    }
-
-                    Kirigami.Heading {
-                        level: 3
-                        text: section.modelData.planName ? section.modelData.name + " " + section.modelData.planName : section.modelData.name
+                    Kirigami.Separator {
+                        visible: section.index > 0
                         Layout.fillWidth: true
+                        Layout.bottomMargin: Kirigami.Units.smallSpacing
                     }
 
-                    PlasmaComponents.Label {
-                        text: section.modelData.updatedText
-                        opacity: 0.7
-                        font: Kirigami.Theme.smallFont
-                    }
-                }
-
-                Kirigami.InlineMessage {
-                    Layout.fillWidth: true
-                    visible: section.modelData.hasProblem
-                    type: section.modelData.status === "stale" ? Kirigami.MessageType.Information : Kirigami.MessageType.Warning
-                    text: section.modelData.statusMessage ?? ""
-                }
-
-                Repeater {
-                    model: section.modelData.limits
-                    delegate: LimitRow {
+                    RowLayout {
                         Layout.fillWidth: true
+
+                        Kirigami.Icon {
+                            source: root.logo(section.modelData.id)
+                            isMask: root.logoIsMask(section.modelData.id)
+                            color: Kirigami.Theme.textColor
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                        }
+
+                        Kirigami.Heading {
+                            level: 3
+                            text: section.modelData.planName ? section.modelData.name + " " + section.modelData.planName : section.modelData.name
+                            Layout.fillWidth: true
+                        }
+
+                        PlasmaComponents.Label {
+                            text: section.modelData.updatedText
+                            opacity: 0.7
+                            font: Kirigami.Theme.smallFont
+                        }
+                    }
+
+                    Kirigami.InlineMessage {
+                        Layout.fillWidth: true
+                        visible: section.modelData.hasProblem
+                        type: section.modelData.status === "stale" ? Kirigami.MessageType.Information : Kirigami.MessageType.Warning
+                        text: section.modelData.statusMessage ?? ""
+                    }
+
+                    Repeater {
+                        model: section.modelData.limits
+                        delegate: LimitRow {
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    ResetsRow {
+                        Layout.fillWidth: true
+                        visible: section.modelData.resets !== null
+                        resets: section.modelData.resets
+                        pendingId: root.pendingReset.providerId === section.modelData.id ? root.pendingReset.resetId : ""
+                        error: root.resetError.providerId === section.modelData.id ? root.resetError.text : ""
+                        onUseRequested: resetId => root.askForReset(section.modelData.id, resetId)
+                        onCanceled: root.forgetReset()
+                        onConfirmed: resetId => root.redeemReset(section.modelData.id, resetId)
+                    }
+                }
+            }
+
+            Kirigami.Separator {
+                visible: chart.visible
+                Layout.fillWidth: true
+            }
+
+            HistoryChart {
+                id: chart
+
+                readonly property bool shown: visible && (Window.window?.visible ?? false)
+
+                // Reads the history again when the popup opens, when the range changes, and for each new snapshot.
+                function load() {
+                    if (shown) {
+                        root.call("GetHistory", [range], text => history = root.parse(text));
                     }
                 }
 
-                ResetsRow {
-                    Layout.fillWidth: true
-                    visible: section.modelData.resets !== null
-                    resets: section.modelData.resets
-                    pendingId: root.pendingReset.providerId === section.modelData.id ? root.pendingReset.resetId : ""
-                    error: root.resetError.providerId === section.modelData.id ? root.resetError.text : ""
-                    onUseRequested: resetId => root.askForReset(section.modelData.id, resetId)
-                    onCanceled: root.forgetReset()
-                    onConfirmed: resetId => root.redeemReset(section.modelData.id, resetId)
+                visible: root.running && root.providers.length > 0
+                Layout.fillWidth: true
+                onRangeRequested: name => {
+                    range = name;
+                    load();
+                }
+                onShownChanged: load()
+
+                Connections {
+                    target: root
+                    function onSnapshotChanged() {
+                        chart.load();
+                    }
                 }
             }
         }

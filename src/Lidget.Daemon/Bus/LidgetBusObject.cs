@@ -20,12 +20,18 @@ public interface ILidgetBusHandler
     /// started. The snapshot then has the progress and the result.
     /// </summary>
     string RedeemReset(string providerId, string resetId);
+
+    /// <summary>
+    /// Returns the <see cref="Lidget.Core.Formatting.HistoryDocument"/> of a range as JSON, or an empty string when the
+    /// range is unknown or the history is not readable.
+    /// </summary>
+    string GetHistory(string range);
 }
 
 /// <summary>
 /// The Lidget object on the session bus (Linux plan decision L8): the read-only properties <c>Version</c>,
 /// <c>Snapshot</c>, and <c>Settings</c>, and the methods <c>Refresh</c>, <c>RefreshIfStale</c>,
-/// <c>UpdateSettings</c>, and <c>RedeemReset</c>. A property change sends <c>PropertiesChanged</c>, so that the widget does not poll.
+/// <c>UpdateSettings</c>, <c>RedeemReset</c>, and <c>GetHistory</c>. A property change sends <c>PropertiesChanged</c>, so that the widget does not poll.
 /// </summary>
 public sealed class LidgetBusObject : IPathMethodHandler
 {
@@ -51,6 +57,10 @@ public sealed class LidgetBusObject : IPathMethodHandler
             <arg name="provider" type="s" direction="in"/>
             <arg name="reset" type="s" direction="in"/>
             <arg name="error" type="s" direction="out"/>
+          </method>
+          <method name="GetHistory">
+            <arg name="range" type="s" direction="in"/>
+            <arg name="history" type="s" direction="out"/>
           </method>
         </interface>
         <interface name="org.freedesktop.DBus.Properties">
@@ -162,6 +172,10 @@ public sealed class LidgetBusObject : IPathMethodHandler
                 case "UpdateSettings" when request.SignatureAsString == "s":
                     var patch = request.GetBodyReader().ReadString();
                     ReplyString(context, _handler.UpdateSettings(patch));
+                    return ValueTask.CompletedTask;
+                case "GetHistory" when request.SignatureAsString == "s":
+                    var range = request.GetBodyReader().ReadString();
+                    ReplyString(context, _handler.GetHistory(range));
                     return ValueTask.CompletedTask;
                 case "RedeemReset" when request.SignatureAsString == "ss":
                     var reader = request.GetBodyReader();

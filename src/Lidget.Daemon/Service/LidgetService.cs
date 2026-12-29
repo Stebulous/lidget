@@ -171,6 +171,25 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         return string.Empty;
     }
 
+    public string GetHistory(string range)
+    {
+        if (HistoryDocument.Range(range) is not { } span)
+        {
+            return string.Empty;
+        }
+
+        var now = _time.GetUtcNow();
+        try
+        {
+            return HistoryDocument.Build(_history.QueryLast(span, now), DisplayName, _settings.Current, now, span, _time.LocalTimeZone).ToJson();
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex)
+        {
+            _logger.LogWarning(ex, "Could not read the history");
+            return string.Empty;
+        }
+    }
+
     private string DisplayName(string providerId) => _providers.FirstOrDefault(p => p.Id == providerId)?.DisplayName ?? providerId;
 
     private void Notify(IReadOnlyList<UsageNotification> notifications)
