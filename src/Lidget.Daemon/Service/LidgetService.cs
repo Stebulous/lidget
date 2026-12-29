@@ -17,7 +17,7 @@ namespace Lidget.Daemon.Service;
 
 /// <summary>
 /// The Linux host of the providers (Linux plan task T-L1.2). It creates the same objects as <c>App.xaml.cs</c> on
-/// Windows, without the views, the cost tracker, the statusline feed, and the reset redemption. It publishes the
+/// Windows, without the views, the cost tracker, and the statusline feed. It publishes the
 /// <see cref="SnapshotDocument"/> and the settings on the bus.
 /// </summary>
 public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
@@ -39,6 +39,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     private readonly RefreshScheduler _scheduler;
     private readonly HistoryStore _history;
     private readonly ThresholdEvaluator _thresholds;
+    private readonly ResetUse _resetUse;
     private readonly Lock _publishGate = new();
     private readonly CancellationTokenSource _stopping = new();
     private LidgetBusObject? _bus;
@@ -85,7 +86,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
             loggers.CreateLogger<ThresholdEvaluator>());
         _scheduler.SnapshotPublished += (_, snapshot) => Notify(_thresholds.Evaluate(snapshot));
 
-        // The reset history and the expiry warnings (plan decision L4). The widget does not show or redeem resets.
+        // The reset history and the expiry warnings (plan decision L4).
         var resetTracker = new ResetTracker(_history, time, loggers.CreateLogger<ResetTracker>());
         _scheduler.SnapshotPublished += (_, snapshot) => resetTracker.Apply(snapshot);
         var resetWarnings = new ResetExpiryEvaluator(
@@ -95,6 +96,22 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
             time,
             loggers.CreateLogger<ResetExpiryEvaluator>());
         _scheduler.SnapshotPublished += (_, snapshot) => Notify(resetWarnings.Evaluate(snapshot));
+
+        // Read the limits again after a redemption, so that the popup shows the new usage and the new count.
+        var redemptions = new ResetRedemptionService(
+            _providers,
+            new RedeemKeyStore(RedeemKeyStore.DefaultPath, loggers.CreateLogger<RedeemKeyStore>()),
+            resetTracker,
+            loggers.CreateLogger<ResetRedemptionService>());
+        redemptions.Completed += (_, _) => Refresh();
+        _resetUse = new ResetUse(
+            redemptions,
+            id => _scheduler.Latest.GetValueOrDefault(id),
+            () => _settings.Current,
+            DisplayName,
+            time,
+            _stopping.Token);
+        _resetUse.Changed += (_, _) => PublishSnapshot();
 
         _scheduler.SnapshotPublished += (_, _) => PublishSnapshot();
         _settings.Changed += (_, settings) => OnSettingsChanged(settings);
@@ -118,7 +135,18 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
 
     public void Refresh() => _ = RunAsync(_scheduler.RefreshNowAsync(), "refresh");
 
-    public void RefreshIfStale() => _ = RunAsync(_scheduler.RefreshStaleAsync(StaleAge), "refresh of old data");
+    public void RefreshIfStale()
+    {
+        // The user looks at the resets, so a provider whose details cost a separate lookup can read them again.
+        foreach (var source in _providers.OfType<IResetDetailSource>())
+        {
+            source.RequestResetDetails();
+        }
+
+        _ = RunAsync(_scheduler.RefreshStaleAsync(StaleAge), "refresh of old data");
+    }
+
+    public string RedeemReset(string providerId, string resetId) => _resetUse.Start(providerId, resetId);
 
     public string UpdateSettings(string patchJson)
     {
@@ -203,7 +231,8 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
                 _scheduler.Latest,
                 _settings.Current,
                 _time.GetUtcNow(),
-                _time.LocalTimeZone);
+                _time.LocalTimeZone,
+                _resetUse.Activity);
             _bus.SetProperty("Snapshot", document.ToJson());
         }
     }

@@ -143,6 +143,11 @@ PlasmaExtras.Representation {
                     Layout.fillWidth: true
                     visible: section.modelData.resets !== null
                     resets: section.modelData.resets
+                    pendingId: root.pendingReset.providerId === section.modelData.id ? root.pendingReset.resetId : ""
+                    error: root.resetError.providerId === section.modelData.id ? root.resetError.text : ""
+                    onUseRequested: resetId => root.askForReset(section.modelData.id, resetId)
+                    onCanceled: root.forgetReset()
+                    onConfirmed: resetId => root.redeemReset(section.modelData.id, resetId)
                 }
             }
         }

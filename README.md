@@ -31,7 +31,7 @@ The name joins "limits" and "widget".
 
 This list describes the Windows version.
 The Linux version has the limits, the pace, the two widget styles, the notifications, and the updates.
-It shows banked resets, but it cannot use them. It has no cost estimates, history chart, or statusline feed.
+It shows banked resets, and you can use one after a confirmation. It has no cost estimates, history chart, or statusline feed.
 
 - The widget shows the tightest limit of each provider as a bar and a percentage.
   By default, the percentage is the share of the limit that is left. A setting changes it to the used share.

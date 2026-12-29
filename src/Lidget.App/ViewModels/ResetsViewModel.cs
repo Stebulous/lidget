@@ -243,14 +243,7 @@ public sealed partial class ResetsViewModel(string providerId, string displayNam
         Tick(time.GetUtcNow());
     }
 
-    private string UsageText()
-    {
-        var parts = _limits
-            .Where(l => l.Kind is LimitKind.Session or LimitKind.Weekly)
-            .Select(l => $"{(l.Kind == LimitKind.Session ? "Session" : "Weekly")} {UsageFormat.LimitText(l.UsedPercent, _display)}")
-            .ToArray();
-        return parts.Length == 0 ? "not known" : string.Join(" · ", parts);
-    }
+    private string UsageText() => ResetFormat.UsageText(_limits, _display);
 
     public string ProviderId { get; } = providerId;
 }

@@ -34,7 +34,6 @@ The MVP is complete when these items are true:
 
 ## Non-goals
 
-- The redemption of banked resets. The popup shows them (L17).
 - The history chart and the cost estimates.
 - The statusline feed and its wrapper on Linux.
 - Desktops other than KDE Plasma 6, such as GNOME or Waybar.
@@ -62,10 +61,11 @@ The MVP is complete when these items are true:
 | L14 | Packaging | The unit has `KillMode=mixed`. | With the default mode, a stop also stops the FUSE process of the AppImage, and the service crashes with SIGBUS (evidence 2026-11-26). | agent |
 | L15 | Packaging | The binary writes its own version into the embedded `metadata.json` of the widget. | The widget warns when its version and the service version are different. One version source prevents a false warning. | agent |
 | L16 | Service | A stop that takes more than 5 seconds ends the process with `_exit`, and the log names the step. The unit has `TimeoutStopSec=10`. | One stop on 2026-12-28 hung until systemd killed the service. The cause is not known (evidence 2026-12-29). | agent |
-| L17 | Experience | The popup shows the banked resets as text. It cannot redeem them. | The service warns about an expiry, so the user must see which reset it is. Redemption stays out of scope. | agent |
+| L17 | Experience | The popup shows the banked resets as text. It cannot redeem them. L21 replaces the second sentence. | The service warns about an expiry, so the user must see which reset it is. Redemption stays out of scope. | agent |
 | L18 | Packaging | One GitHub release has the Windows and the Linux packages, on separate Velopack channels. | A Linux-only release would be the latest release, and the Windows download link would have no installer. | agent |
 | L19 | Experience | A settings change evaluates the last snapshots against the thresholds at once. The settings page shows the share that is left for each threshold. | The maintainer set thresholds in the QA and saw no notification. The check waited for the next refresh, and the widget shows the share that is left. | agent |
 | L20 | Packaging | The service keeps downloaded updates in `~/.cache/Lidget/packages`, with access for the user only. | The Velopack default is `/var/tmp/velopack/Lidget`, which all users share. A second user cannot update, and another local user can put a package there (evidence 2026-12-29). | agent |
+| L21 | Experience | The popup can use a banked reset, after a confirmation in the popup. `RedeemReset` returns at once, and `Snapshot` has the progress and the result. | The maintainer asked for it after 0.4.0. A Claude redemption can take longer than the 25-second limit of a D-Bus reply. | user |
 
 ## Constraints
 
@@ -402,3 +402,13 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - A test AppImage with version 0.3.9 ran with a separate home folder and D-Bus, and an update feed that was closed at first.
   The first check failed at 9:08:25 AM. The second check, at 9:13:25 AM, downloaded 0.4.0.
 - Open gates: CI on Windows, and the release of this change.
+
+### 2026-12-29 — Use of a banked reset (L21, after `v0.4.0`)
+
+- Build and tests on Linux: 0 warnings, 431 passed, and 6 skipped. `Lidget.App` compiled on Linux, but did not run.
+- Click tests of `ResetsRow.qml` with `qmltestrunner`: 8 passed. The first click, a double-click, and the Enter key send no redemption.
+- The real widget ran in `plasmawindowed` on a virtual `kwin_wayland`, with the real bus object and a provider that is not real.
+  The cancel sent nothing. The confirmation sent one request. A second call at the same time and a reset that is not usable were refused.
+- The real service, with a separate home folder, refused a reset that is not in its snapshot.
+- No real reset was spent.
+- Open gates: a real redemption on Linux, the check in a Plasma panel, CI on Windows, and the release of this change.

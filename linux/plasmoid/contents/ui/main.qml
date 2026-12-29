@@ -31,7 +31,31 @@ PlasmoidItem {
         }
     }
 
-    function call(member, args) {
+    // The reset that waits for the confirmation of the user, and the error of the last request. Each new snapshot
+    // creates the popup rows again, so the rows cannot hold them.
+    property var pendingReset: ({ providerId: "", resetId: "" })
+    property var resetError: ({ providerId: "", text: "" })
+
+    function askForReset(providerId, resetId) {
+        resetError = { providerId: "", text: "" };
+        pendingReset = { providerId: providerId, resetId: resetId };
+    }
+
+    function forgetReset() {
+        resetError = { providerId: "", text: "" };
+        pendingReset = { providerId: "", resetId: "" };
+    }
+
+    // Call this only after the user confirmed. The snapshot then has the progress and the result.
+    function redeemReset(providerId, resetId) {
+        forgetReset();
+        call("RedeemReset", [providerId, resetId], error => {
+            resetError = { providerId: providerId, text: error };
+        });
+    }
+
+    // onError gets the error text of the service, or a text for a failed call.
+    function call(member, args, onError) {
         DBus.SessionBus.asyncCall({
             service: serviceName,
             path: objectPath,
@@ -39,7 +63,17 @@ PlasmoidItem {
             member: member,
             arguments: args ?? [],
         // Both callbacks get the DBusPendingReply, not the return value.
-        }, () => {}, reply => console.warn("lidget:", member, "failed:", reply.error.message));
+        }, reply => {
+            const error = reply.value?.value ?? "";
+            if (onError && error !== "") {
+                onError(error);
+            }
+        }, reply => {
+            console.warn("lidget:", member, "failed:", reply.error.message);
+            if (onError) {
+                onError(i18n("Lidget did not answer. Look at the limits before you try again."));
+            }
+        });
     }
 
     // The colors of the severities in UsageFormat.
@@ -86,6 +120,8 @@ PlasmoidItem {
     onExpandedChanged: () => {
         if (root.expanded && root.running) {
             root.call("RefreshIfStale");
+        } else if (!root.expanded) {
+            root.forgetReset();
         }
     }
 

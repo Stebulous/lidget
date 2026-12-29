@@ -19,6 +19,9 @@ public sealed record BankedReset(
 
     /// <summary>Whether Lidget can redeem this entry now. Claude redeems only its next grant.</summary>
     public bool CanRedeemNow { get; init; } = true;
+
+    /// <summary>Whether the user can redeem this entry at this time.</summary>
+    public bool CanUseAt(DateTimeOffset now) => IsUsable && CanRedeemNow && Count > 0 && (ExpiresAt is not { } expires || expires > now);
 }
 
 /// <summary>The banked resets of one provider at one time.</summary>

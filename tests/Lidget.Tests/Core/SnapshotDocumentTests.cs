@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Lidget.Core.Formatting;
 using Lidget.Core.Models;
+using Lidget.Core.Resets;
 
 namespace Lidget.Tests.Core;
 
@@ -194,6 +195,58 @@ public class SnapshotDocumentTests
             Assert.Equal(JsonValueKind.Null, claude.GetProperty("resets").ValueKind);
         }
     }
+
+    [Fact]
+    public void LetsTheUserUseOnlyAResetThatTheProviderPermitsNow()
+    {
+        var resets = Resets(
+            new BankedReset("next", null, 2, null, Now + TimeSpan.FromHours(5)),
+            new BankedReset("later", null, 1, null, Now + TimeSpan.FromDays(4)) { CanRedeemNow = false },
+            new BankedReset("paused", null, 1, null, null) { IsUsable = false });
+
+        var entry = BuildResets(resets, new ResetActivity(false, null), Session(60), Weekly(30));
+
+        Assert.Equal(["next|True", "later|False", "paused|False"], Usable(entry));
+        Assert.Equal("Use Limit reset now?", entry.GetProperty("items")[0].GetProperty("question").GetString());
+        Assert.Equal("Session 40% left · Weekly 70% left", entry.GetProperty("usageText").GetString());
+        Assert.False(entry.GetProperty("isRedeeming").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, entry.GetProperty("message").ValueKind);
+    }
+
+    [Fact]
+    public void LetsTheUserUseNoResetDuringARedemptionOrWithoutARedeemer()
+    {
+        var resets = Resets(new BankedReset("a", null, 1, null, null));
+
+        var running = BuildResets(resets, new ResetActivity(true, null), Session(60));
+        Assert.Equal(["a|False"], Usable(running));
+        Assert.True(running.GetProperty("isRedeeming").GetBoolean());
+
+        Assert.Equal(["a|False"], Usable(BuildResets(resets, null, Session(60))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowsTheResultWhenTheLastResetIsGone(bool hasSummary)
+    {
+        var entry = BuildResets(hasSummary ? Resets() : null, new ResetActivity(false, "The limits were reset."), Session(0));
+
+        Assert.Equal("None available", entry.GetProperty("text").GetString());
+        Assert.Equal("The limits were reset.", entry.GetProperty("message").GetString());
+    }
+
+    private static ResetSummary Resets(params BankedReset[] resets) => new(resets.Where(r => r.IsUsable).Sum(r => r.Count), resets, Now);
+
+    private static JsonElement BuildResets(ResetSummary? resets, ResetActivity? activity, params LimitWindow[] limits)
+    {
+        var latest = new Dictionary<string, ProviderSnapshot> { [ProviderIds.Claude] = Claude(limits) with { Resets = resets } };
+        var json = SnapshotDocument.Build(Providers, latest, new LidgetSettings(), Now, TimeZoneInfo.Utc, _ => activity).ToJson();
+        return JsonDocument.Parse(json).RootElement.GetProperty("providers")[0].GetProperty("resets");
+    }
+
+    private static IEnumerable<string> Usable(JsonElement entry) => entry.GetProperty("items").EnumerateArray()
+        .Select(i => $"{i.GetProperty("id").GetString()}|{i.GetProperty("canUse").GetBoolean()}");
 
     [Fact]
     public void TheSameInputGivesTheSameJson()

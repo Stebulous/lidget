@@ -14,12 +14,18 @@ public interface ILidgetBusHandler
 
     /// <summary>Applies a settings change. Returns an error text, or an empty string on success.</summary>
     string UpdateSettings(string patchJson);
+
+    /// <summary>
+    /// Starts the use of a banked reset that the user confirmed. Returns an error text, or an empty string when it
+    /// started. The snapshot then has the progress and the result.
+    /// </summary>
+    string RedeemReset(string providerId, string resetId);
 }
 
 /// <summary>
 /// The Lidget object on the session bus (Linux plan decision L8): the read-only properties <c>Version</c>,
-/// <c>Snapshot</c>, and <c>Settings</c>, and the methods <c>Refresh</c>, <c>RefreshIfStale</c>, and
-/// <c>UpdateSettings</c>. A property change sends <c>PropertiesChanged</c>, so that the widget does not poll.
+/// <c>Snapshot</c>, and <c>Settings</c>, and the methods <c>Refresh</c>, <c>RefreshIfStale</c>,
+/// <c>UpdateSettings</c>, and <c>RedeemReset</c>. A property change sends <c>PropertiesChanged</c>, so that the widget does not poll.
 /// </summary>
 public sealed class LidgetBusObject : IPathMethodHandler
 {
@@ -39,6 +45,11 @@ public sealed class LidgetBusObject : IPathMethodHandler
           <method name="RefreshIfStale"/>
           <method name="UpdateSettings">
             <arg name="patch" type="s" direction="in"/>
+            <arg name="error" type="s" direction="out"/>
+          </method>
+          <method name="RedeemReset">
+            <arg name="provider" type="s" direction="in"/>
+            <arg name="reset" type="s" direction="in"/>
             <arg name="error" type="s" direction="out"/>
           </method>
         </interface>
@@ -150,19 +161,26 @@ public sealed class LidgetBusObject : IPathMethodHandler
                     return ValueTask.CompletedTask;
                 case "UpdateSettings" when request.SignatureAsString == "s":
                     var patch = request.GetBodyReader().ReadString();
-                    var error = _handler.UpdateSettings(patch);
-                    using (var writer = context.CreateReplyWriter("s"))
-                    {
-                        writer.WriteString(error);
-                        context.Reply(writer.CreateMessage());
-                    }
-
+                    ReplyString(context, _handler.UpdateSettings(patch));
+                    return ValueTask.CompletedTask;
+                case "RedeemReset" when request.SignatureAsString == "ss":
+                    var reader = request.GetBodyReader();
+                    var providerId = reader.ReadString();
+                    var resetId = reader.ReadString();
+                    ReplyString(context, _handler.RedeemReset(providerId, resetId));
                     return ValueTask.CompletedTask;
             }
         }
 
         context.ReplyUnknownMethodError();
         return ValueTask.CompletedTask;
+    }
+
+    private static void ReplyString(MethodContext context, string text)
+    {
+        using var writer = context.CreateReplyWriter("s");
+        writer.WriteString(text);
+        context.Reply(writer.CreateMessage());
     }
 
     private void HandleProperties(MethodContext context, string member)

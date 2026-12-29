@@ -61,7 +61,15 @@ The refresh button reads the limits again. The settings button opens the setting
 
 If a provider gave you banked resets, a **Resets** row shows the number of available resets and each expiry time.
 A reset in its last 24 hours has the warning color.
-The Linux version cannot use a reset. Use it in the app of the provider before it expires.
+
+To use a reset:
+
+1. Click **Use reset** next to the reset. The popup shows the reset, its expiry time, and the current limits.
+2. Click **Use reset** in the confirmation, or click **Cancel**.
+
+Expected result: the popup shows "The limits were reset.", and the limits update in a few seconds.
+Lidget sends no request before you confirm. If you close the popup, the confirmation closes too.
+You cannot undo the use of a reset. For Claude, only the reset that Claude marks as next shows **Use reset**.
 
 When the popup opens, the service reads each provider whose data is older than 60 seconds.
 

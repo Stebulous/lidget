@@ -108,14 +108,17 @@ Do not copy code from FluentFlyout (GPL-3.0). Lidget uses the same technique wit
 ## Linux service
 
 `LidgetService` in `src/Lidget.Daemon` creates the same objects as `App.xaml.cs`, without the views.
-It does not start the cost tracker, the statusline feed, or the reset redemption.
+It does not start the cost tracker or the statusline feed.
 [Lidget for Linux](linux.md) describes the service and the widget for users.
 
-- `LidgetBusObject` gives the properties `Version`, `Snapshot`, and `Settings`, and the methods `Refresh`, `RefreshIfStale`, and `UpdateSettings`.
+- `LidgetBusObject` gives the properties `Version`, `Snapshot`, and `Settings`, and the methods `Refresh`, `RefreshIfStale`, `UpdateSettings`, and `RedeemReset`.
   It sends `PropertiesChanged` only when a value changes.
 - `SnapshotDocument` in `Lidget.Core` makes the `Snapshot` JSON, with the display text of each limit and banked reset.
   The service builds it again for each snapshot, each settings change, and each minute.
 - `SettingsPatch` in `Lidget.Core` checks a settings change from the widget, and rejects a change with an unknown key or a wrong value.
+- `ResetUse` in `Lidget.Core` starts a redemption for `RedeemReset`, and returns at once.
+  `Snapshot` then has the progress and the result. It refuses a reset that the last snapshot does not show as usable, and a second call during a redemption.
+  The widget calls `RedeemReset` only after the user confirms it in the popup.
 - `DesktopNotifier` shows notifications through `org.freedesktop.Notifications`.
 - The bus name replaces the Windows mutex. A second copy cannot own the name, and stops.
 - `Installer` writes the systemd unit and the icon, and installs the embedded widget. At start, the service upgrades an installed widget or icon that is different.

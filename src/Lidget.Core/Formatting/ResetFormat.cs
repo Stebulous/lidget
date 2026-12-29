@@ -60,6 +60,16 @@ public static class ResetFormat
     public static string DateText(DateTimeOffset time, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(time, zone).ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture);
 
+    /// <summary>The session and weekly limits, so that the user sees what a reset gives, for example "Session 40% left · Weekly 70% left".</summary>
+    public static string UsageText(IEnumerable<LimitWindow> limits, UsageDisplay display)
+    {
+        var parts = limits
+            .Where(l => l.Kind is LimitKind.Session or LimitKind.Weekly)
+            .Select(l => $"{(l.Kind == LimitKind.Session ? "Session" : "Weekly")} {UsageFormat.LimitText(l.UsedPercent, display)}")
+            .ToArray();
+        return parts.Length == 0 ? "not known" : string.Join(" · ", parts);
+    }
+
     /// <summary>The result of a redemption in plain words.</summary>
     public static string OutcomeText(RedeemOutcome outcome, string providerName) => outcome switch
     {
