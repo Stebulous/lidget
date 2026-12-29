@@ -64,6 +64,7 @@ The MVP is complete when these items are true:
 | L16 | Service | A stop that takes more than 5 seconds ends the process with `_exit`, and the log names the step. The unit has `TimeoutStopSec=10`. | One stop on 2026-12-28 hung until systemd killed the service. The cause is not known (evidence 2026-12-29). | agent |
 | L17 | Experience | The popup shows the banked resets as text. It cannot redeem them. | The service warns about an expiry, so the user must see which reset it is. Redemption stays out of scope. | agent |
 | L18 | Packaging | One GitHub release has the Windows and the Linux packages, on separate Velopack channels. | A Linux-only release would be the latest release, and the Windows download link would have no installer. | agent |
+| L19 | Experience | A settings change evaluates the last snapshots against the thresholds at once. The settings page shows the share that is left for each threshold. | The maintainer set thresholds in the QA and saw no notification. The check waited for the next refresh, and the widget shows the share that is left. | agent |
 
 ## Constraints
 
@@ -345,3 +346,15 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - Not checked in the desktop: **Apply** in the real dialog, the popup in the panel, the notification icon, and a stop at sign-out.
 - Not checked with this version: `lidget remove`, and a first setup on an account without Lidget.
 - Open gates: the checks that are not done, T-L2.4, and the Linux job of the release workflow, which runs only for a tag.
+
+### 2026-12-29 — T-L2.3 notifications and desktop checks (0.4.0-rc.2)
+
+- The maintainer checked the popup, **Apply** in the settings dialog, and the sign-out on 0.4.0-rc.1, and accepted them.
+  The journal shows that the stop at 5:24 AM ended in the same second.
+- Finding: no notification showed after the maintainer changed the thresholds. The log and the state file show no error and no passed threshold.
+  The saved thresholds were 70, 80, and 95, and the used share was 42%. L19 makes the check immediate and the setting clearer.
+- Build and tests: 0 warnings, 413 passed, and 6 skipped.
+- The updater installed 0.4.0-rc.2 over 0.4.0-rc.1 from a local folder.
+- With a temporary threshold of 42% and a used share of 43%, a Plasma notification showed in 67 ms, with the Lidget name and icon.
+  The settings were restored, and `settings.json` is identical to the copy from before the check.
+- Open gates: `lidget remove` and a first setup on an account without Lidget, T-L2.4, and the Linux job of the release workflow.
