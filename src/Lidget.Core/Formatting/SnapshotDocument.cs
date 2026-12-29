@@ -56,6 +56,7 @@ public sealed record SnapshotDocument(
 
 /// <summary>One provider in the <see cref="SnapshotDocument"/>.</summary>
 /// <param name="HasProblem">Whether the popup shows <paramref name="StatusMessage"/> as a problem.</param>
+/// <param name="Title">The name with the plan, for example "Claude Max" or "ChatGPT Plus".</param>
 /// <param name="UpdatedText">For example "Updated 2 min ago", or empty when the provider has no limits.</param>
 /// <param name="Widget">The limit that the Bars style shows, selected by the widget metric.</param>
 /// <param name="Resets">The banked resets, or null when the account has none.</param>
@@ -67,6 +68,7 @@ public sealed record ProviderEntry(
     string? StatusMessage,
     bool HasProblem,
     string? PlanName,
+    string Title,
     DateTimeOffset? UpdatedAt,
     string UpdatedText,
     WidgetEntry Widget,
@@ -87,7 +89,8 @@ public sealed record ProviderEntry(
         var selected = snapshot?.SelectLimit(settings.WidgetMetric);
         var widget = WidgetEntry.Create(selected, display, settings.ShowPaceInTaskbar, now);
 
-        var lines = new List<string> { snapshot?.PlanName is { } plan ? $"{name} {plan}" : name };
+        var title = UsageFormat.ProviderTitle(id, name, snapshot?.PlanName);
+        var lines = new List<string> { title };
         foreach (var limit in limits)
         {
             lines.Add($"{limit.Label}: {limit.Text} · {limit.ResetText}");
@@ -109,6 +112,7 @@ public sealed record ProviderEntry(
             message,
             hasProblem,
             snapshot?.PlanName,
+            title,
             snapshot?.UpdatedAt,
             snapshot is not null && limits.Length > 0 ? $"Updated {UsageFormat.Ago(snapshot.UpdatedAt, now)}" : string.Empty,
             widget,

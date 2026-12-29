@@ -48,7 +48,11 @@ public sealed partial class ProviderViewModel : ObservableObject
     public partial string? StatusMessage { get; set; } = "Loading…";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlanLabel))]
     public partial string? PlanName { get; set; }
+
+    /// <summary>The plan next to the provider name, for example "Max" or "ChatGPT Plus".</summary>
+    public string? PlanLabel => PlanName is null ? null : UsageFormat.PlanLabel(Id, PlanName);
 
     [ObservableProperty]
     public partial string UpdatedText { get; set; } = string.Empty;
@@ -246,7 +250,7 @@ public sealed partial class ProviderViewModel : ObservableObject
         UpdateWidget(now);
         UpdatedText = _snapshot is { } snapshot && HasData ? $"Updated {UsageFormat.Ago(snapshot.UpdatedAt, now)}" : string.Empty;
 
-        var lines = new List<string> { PlanName is null ? DisplayName : $"{DisplayName} {PlanName}" };
+        var lines = new List<string> { UsageFormat.ProviderTitle(Id, DisplayName, PlanName) };
         foreach (var limit in Limits)
         {
             lines.Add($"{limit.Label}: {limit.PercentText} · {limit.ResetText}");

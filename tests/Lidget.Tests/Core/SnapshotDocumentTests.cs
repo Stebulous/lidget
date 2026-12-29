@@ -41,6 +41,21 @@ public class SnapshotDocumentTests
         Assert.Equal(["claude", "codex"], root.GetProperty("providers").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
     }
 
+    [Theory]
+    [InlineData(ProviderIds.Claude, "Claude", "Max", "Claude Max")]
+    [InlineData(ProviderIds.Codex, "Codex", "Plus", "ChatGPT Plus")]
+    [InlineData(ProviderIds.Codex, "Codex", null, "Codex")]
+    public void NamesThePlanOfTheProvider(string id, string name, string? plan, string title)
+    {
+        var snapshot = new ProviderSnapshot(id, ProviderStatus.Ok, [Session(30)], null, Now) { PlanName = plan };
+
+        var entry = Build(new LidgetSettings(), snapshot).GetProperty("providers").EnumerateArray().Single(p => p.GetProperty("id").GetString() == id);
+
+        Assert.Equal(title, entry.GetProperty("title").GetString());
+        Assert.StartsWith(title + "\n", entry.GetProperty("tooltip").GetString());
+        Assert.Equal(name, entry.GetProperty("name").GetString());
+    }
+
     [Fact]
     public void LeavesOutDisabledProviders()
     {

@@ -76,7 +76,7 @@ When the flyout opens, Lidget refreshes data that is older than 60 seconds.
 
 For each provider, the flyout shows:
 
-- The plan, for example **Pro** or **Plus**, and the time of the last update.
+- The plan, for example **Max** or **ChatGPT Plus**, and the time of the last update.
 - The session limit and the weekly limit, with a bar, the percentage, and the reset countdown.
   "Not started" means that no request has started the limit window yet.
 - The pace of each limit, with a marker on the bar. See [Read the pace](#read-the-pace).

@@ -227,8 +227,8 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <Border DockPanel.Dock="Left" Margin="8,0,0,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center"
                                 Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                                Visibility="{Binding PlanName, Converter={StaticResource NullToCollapsed}}">
-                            <TextBlock Text="{Binding PlanName}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                Visibility="{Binding PlanLabel, Converter={StaticResource NullToCollapsed}}">
+                            <TextBlock Text="{Binding PlanLabel}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </Border>
                         <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Text="{Binding UpdatedText}" Style="{StaticResource Caption}" />
                     </DockPanel>

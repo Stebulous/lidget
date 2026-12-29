@@ -61,6 +61,17 @@ public static class UsageFormat
             : $"{mins}m";
     }
 
+    /// <summary>The name of a plan, for example "Max". Codex uses a ChatGPT plan, so its plans have that name.</summary>
+    public static string PlanLabel(string providerId, string plan) => providerId == ProviderIds.Codex ? $"ChatGPT {plan}" : plan;
+
+    /// <summary>The name of a provider with its plan, for example "Claude Max", "ChatGPT Plus", or "Codex" without a plan.</summary>
+    public static string ProviderTitle(string providerId, string name, string? plan) => plan switch
+    {
+        null => name,
+        _ when providerId == ProviderIds.Codex => PlanLabel(providerId, plan),
+        _ => $"{name} {plan}",
+    };
+
     /// <summary>A US dollar amount: "$0.00", "&lt;$0.01", "$26.19", or "$1,204" from $1,000.</summary>
     public static string Usd(decimal amount) => amount switch
     {

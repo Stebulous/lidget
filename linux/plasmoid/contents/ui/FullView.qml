@@ -121,7 +121,7 @@ PlasmaExtras.Representation {
 
                         Kirigami.Heading {
                             level: 3
-                            text: section.modelData.planName ? section.modelData.name + " " + section.modelData.planName : section.modelData.name
+                            text: section.modelData.title ?? section.modelData.name
                             Layout.fillWidth: true
                         }
 
