@@ -14,10 +14,22 @@ PlasmaExtras.Representation {
         : Kirigami.Units.gridUnit * 12
 
     Layout.minimumWidth: Kirigami.Units.gridUnit * 20
-    Layout.minimumHeight: fitHeight
-    Layout.preferredHeight: fitHeight
-    Layout.maximumHeight: fitHeight
+    Layout.minimumHeight: shownHeight
+    Layout.preferredHeight: shownHeight
+    Layout.maximumHeight: shownHeight
     collapseMarginsHint: true
+
+    // The height that the popup asks for. While the popup loads, the content shrinks and grows again in a few frames.
+    // On Wayland, the late answer to the first change then undoes the second one, so use only the final height.
+    property real shownHeight: 0
+    Component.onCompleted: shownHeight = fitHeight
+    onFitHeightChanged: settle.restart()
+
+    Timer {
+        id: settle
+        interval: 100
+        onTriggered: shownHeight = fitHeight
+    }
 
     header: PlasmaExtras.PlasmoidHeading {
         RowLayout {
@@ -30,13 +42,20 @@ PlasmaExtras.Representation {
             }
 
             PlasmaComponents.ToolButton {
-                icon.name: "view-refresh"
+                icon.name: root.refreshing ? "" : "view-refresh"
                 text: i18n("Refresh")
                 display: PlasmaComponents.AbstractButton.IconOnly
-                enabled: root.running
+                enabled: root.running && !root.refreshing
                 onClicked: root.call("Refresh")
                 PlasmaComponents.ToolTip.text: text
                 PlasmaComponents.ToolTip.visible: hovered
+
+                // The spinner takes the place of the icon while a refresh runs.
+                PlasmaComponents.BusyIndicator {
+                    anchors.fill: parent
+                    visible: root.refreshing
+                    running: visible
+                }
             }
 
             PlasmaComponents.ToolButton {

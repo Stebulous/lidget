@@ -1,4 +1,5 @@
 using System.Text;
+using Lidget.Core;
 using Tmds.DBus.Protocol;
 
 namespace Lidget.Daemon.Bus;
@@ -30,8 +31,9 @@ public interface ILidgetBusHandler
 
 /// <summary>
 /// The Lidget object on the session bus (Linux plan decision L8): the read-only properties <c>Version</c>,
-/// <c>Snapshot</c>, and <c>Settings</c>, and the methods <c>Refresh</c>, <c>RefreshIfStale</c>,
-/// <c>UpdateSettings</c>, <c>RedeemReset</c>, and <c>GetHistory</c>. A property change sends <c>PropertiesChanged</c>, so that the widget does not poll.
+/// <c>Snapshot</c>, <c>Settings</c>, <c>Activity</c>, and <c>DataFolder</c>, and the methods <c>Refresh</c>,
+/// <c>RefreshIfStale</c>, <c>UpdateSettings</c>, <c>RedeemReset</c>, and <c>GetHistory</c>. A property change sends
+/// <c>PropertiesChanged</c>, so that the widget does not poll. The signal <c>PopupRequested</c> opens the popup.
 /// </summary>
 public sealed class LidgetBusObject : IPathMethodHandler
 {
@@ -47,6 +49,8 @@ public sealed class LidgetBusObject : IPathMethodHandler
           <property name="Version" type="s" access="read"/>
           <property name="Snapshot" type="s" access="read"/>
           <property name="Settings" type="s" access="read"/>
+          <property name="Activity" type="s" access="read"/>
+          <property name="DataFolder" type="s" access="read"/>
           <method name="Refresh"/>
           <method name="RefreshIfStale"/>
           <method name="UpdateSettings">
@@ -62,6 +66,7 @@ public sealed class LidgetBusObject : IPathMethodHandler
             <arg name="range" type="s" direction="in"/>
             <arg name="history" type="s" direction="out"/>
           </method>
+          <signal name="PopupRequested"/>
         </interface>
         <interface name="org.freedesktop.DBus.Properties">
           <method name="Get">
@@ -100,6 +105,8 @@ public sealed class LidgetBusObject : IPathMethodHandler
             ["Version"] = version,
             ["Snapshot"] = "{}",
             ["Settings"] = "{}",
+            ["Activity"] = string.Empty,
+            ["DataFolder"] = AppInfo.DataDirectory,
         };
     }
 
@@ -129,6 +136,14 @@ public sealed class LidgetBusObject : IPathMethodHandler
         writer.WriteVariantString(value);
         writer.WriteDictionaryEnd(dict);
         writer.WriteArray(Array.Empty<string>());
+        _connection.TrySendMessage(writer.CreateMessage());
+    }
+
+    /// <summary>Asks the widget to open its popup.</summary>
+    public void RequestPopup()
+    {
+        using var writer = _connection.GetMessageWriter();
+        writer.WriteSignalHeader(null, ObjectPath, InterfaceName, "PopupRequested");
         _connection.TrySendMessage(writer.CreateMessage());
     }
 

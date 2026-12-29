@@ -267,5 +267,14 @@ KCM.SimpleKCM {
             to: 3650
             value: page.settings.historyRetentionDays ?? 90
         }
+
+        QQC2.Button {
+            readonly property string folder: page.running ? (properties.properties.DataFolder ?? "") : ""
+
+            enabled: folder !== ""
+            icon.name: "folder-open"
+            text: i18n("Open data folder")
+            onClicked: Qt.openUrlExternally("file://" + folder.split("/").map(encodeURIComponent).join("/"))
+        }
     }
 }

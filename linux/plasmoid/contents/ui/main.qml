@@ -18,6 +18,7 @@ PlasmoidItem {
     readonly property var snapshot: running ? parse(properties.properties.Snapshot) : ({})
     readonly property var providers: snapshot.providers ?? []
     readonly property bool rings: snapshot.widgetStyle === "rings"
+    readonly property bool refreshing: running && properties.properties.Activity === "refreshing"
     readonly property string serviceVersion: running ? (properties.properties.Version ?? "") : ""
     readonly property string widgetVersion: Plasmoid.metaData.version
     readonly property bool versionMismatch: serviceVersion !== "" && serviceVersion !== widgetVersion
@@ -125,6 +126,18 @@ PlasmoidItem {
         iface: root.interfaceName
     }
 
+    // The service sends this signal when the user clicks a notification.
+    DBus.SignalWatcher {
+        busType: DBus.BusType.Session
+        service: root.serviceName
+        path: root.objectPath
+        iface: root.interfaceName
+
+        function dbusPopupRequested() {
+            root.expanded = true;
+        }
+    }
+
     // Read data that is older than 60 seconds when the popup opens, as the Windows flyout does (decision D23).
     onExpandedChanged: () => {
         if (root.expanded && root.running) {
@@ -140,6 +153,15 @@ PlasmoidItem {
     toolTipSubText: !running ? i18n("The Lidget service is not running")
         : providers.length === 0 ? i18n("No provider is turned on")
         : providers.map(p => p.tooltip).join("\n\n")
+
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: i18n("Refresh")
+            icon.name: "view-refresh"
+            enabled: root.running && !root.refreshing
+            onTriggered: root.call("Refresh")
+        }
+    ]
 
     compactRepresentation: CompactView {}
 

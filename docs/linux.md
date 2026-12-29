@@ -8,7 +8,7 @@ The Linux version is a service and a Plasma widget for KDE Plasma 6.
 
 | Part | Contents |
 | --- | --- |
-| Service | `lidget serve`, a systemd user service (`lidget.service`). It runs the Claude and Codex providers, the history, and the notifications. |
+| Service | `lidget serve`, a systemd user service (`lidget.service`). It runs the Claude and Codex providers, the history, the cost estimates, and the notifications. |
 | Plasma widget | `io.github.stebulous.lidget`, a panel widget. It shows the data of the service and opens a popup. |
 | D-Bus link | The service owns `io.github.Stebulous.Lidget` on the session bus. The widget reads its properties and calls its methods. |
 
@@ -52,15 +52,26 @@ The panel item has one of two styles. **Style** in the settings selects it.
 
 A bar or ring has the highlight color of the Plasma theme.
 It changes to the warning color at 75% used, and to the error color at 90% used.
+A dot on a logo shows that the provider has a banked reset. The dot has the warning color if a reset expires within 24 hours.
 Hover over the widget to see each limit, its reset time, and its pace.
+Right-click the widget for **Refresh** and **Configure Lidget**.
 
 Click the widget to open the popup.
 The popup shows each limit with its share, its reset time, and its pace.
 A red pace text means that the limit runs out before it resets, at the average rate so far.
-The refresh button reads the limits again. The settings button opens the settings.
+The refresh button reads the limits again, and shows a spinner while the refresh runs.
+The settings button opens the settings.
+If the content is higher than 85% of the screen, the popup scrolls.
+
+Under the limits, the popup shows the API-equivalent cost for today, the last 7 days, and the last 30 days.
+Lidget calculates these estimates from the local session logs. They are not your bill.
+If a model has no known price, the note under the costs names the model, and the totals do not include it.
+
+The **History** chart at the bottom shows each limit for the last 24 hours (**24 h**) or 7 days (**7 d**).
 
 If a provider gave you banked resets, a **Resets** row shows the number of available resets and each expiry time.
 A reset in its last 24 hours has the warning color.
+**Show the reset history** shows the last 8 events, for example when a reset was used or expired.
 
 To use a reset:
 
@@ -85,12 +96,15 @@ The service checks each value. If a value is not valid, the dialog shows the err
 | **Style** | `widgetStyle` | Bars |
 | **Bars show** | `widgetMetric` | The tightest limit |
 | **Show the even-pace marker on the bars** | `showPaceInTaskbar` | On |
+| **Show a dot on the logo when a banked reset is available** | `showResetsInTaskbar` | On |
 | **Show limits as** | `usageDisplay` | Remaining |
 | **Notify at (% used)** | `notificationThresholds`, up to 10 numbers from 1 to 100 | 80, 95 |
 | **Notify when a limit resets after a notification** | `notifyOnReset` | Off |
 | **Warn 24 hours and 2 hours before a banked reset expires** | `warnBeforeResetExpires` | On |
 | **Read the Claude limits from the T3 Code logs** | `claudeT3CodeFeed` | On |
 | **Keep history (days)** | `historyRetentionDays`, from 1 to 3650 | 90 |
+
+**Open data folder** opens the folder with the settings, the history, and the logs.
 
 The Linux version does not have the Windows settings for startup, the statusline feed, or the taskbar position.
 `SettingsPatch` rejects these keys.
@@ -114,6 +128,7 @@ If a new threshold is below the current used share, the notification shows at on
 
 Plasma shows the notifications under the name Lidget.
 A new notification for a limit replaces the old notification for that limit.
+Click a notification to open the popup.
 
 ## Updates
 

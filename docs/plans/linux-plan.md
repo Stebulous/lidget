@@ -3,7 +3,7 @@
 > Status: Pending (open gates in the evidence log) · Planned: 2026-11-26 · Branch: `main` (`linux` until 2026-12-29)
 
 This plan covers a Linux version of Lidget for KDE Plasma 6 on Wayland.
-[The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D68.
+[The main plan](lidget-plan.md) owns the Windows app and the decisions D1 to D69.
 This plan uses its own decision numbers: L1, L2, and so on.
 
 ## Summary
@@ -34,7 +34,6 @@ The MVP is complete when these items are true:
 
 ## Non-goals
 
-- The history chart and the cost estimates.
 - The statusline feed and its wrapper on Linux.
 - Desktops other than KDE Plasma 6, such as GNOME or Waybar.
 - nfpm packages, the AUR, the KDE Store, and Flatpak.
@@ -66,6 +65,7 @@ The MVP is complete when these items are true:
 | L19 | Experience | A settings change evaluates the last snapshots against the thresholds at once. The settings page shows the share that is left for each threshold. | The maintainer set thresholds in the QA and saw no notification. The check waited for the next refresh, and the widget shows the share that is left. | agent |
 | L20 | Packaging | The service keeps downloaded updates in `~/.cache/Lidget/packages`, with access for the user only. | The Velopack default is `/var/tmp/velopack/Lidget`, which all users share. A second user cannot update, and another local user can put a package there (evidence 2026-12-29). | agent |
 | L21 | Experience | The popup can use a banked reset, after a confirmation in the popup. `RedeemReset` returns at once, and `Snapshot` has the progress and the result. | The maintainer asked for it after 0.4.0. A Claude redemption can take longer than the 25-second limit of a D-Bus reply. | user |
+| L22 | Experience | The Linux version has the functions of the Windows version, without the statusline feed: the history chart, the cost estimates, the reset history, the reset dot, and the popup from a notification. `GetHistory` returns the chart data only on request. | The maintainer asked for it for 0.5.0. The T3 Code feed and the response that Claude Code saves already keep the Claude values current. | user |
 
 ## Constraints
 
@@ -121,11 +121,18 @@ Properties (read-only, sent with PropertiesChanged):
   Version     s   the service version
   Snapshot    s   JSON, schemaVersion 1: one entry for each provider
   Settings    s   JSON of LidgetSettings
+  Activity    s   "refreshing" while a refresh that the user started runs, or empty (L22)
+  DataFolder  s   the path of the data folder (L22)
 
 Methods:
   Refresh()                    -> ()
   RefreshIfStale()             -> ()          refresh data older than 60 seconds (L12)
   UpdateSettings(s patchJson)  -> (s error)   empty string on success
+  RedeemReset(s provider, s reset) -> (s error)  empty string when the redemption started (L21)
+  GetHistory(s range)          -> (s history)  JSON of the chart for "day" or "week" (L22)
+
+Signals:
+  PopupRequested()             the user clicked a notification, so open the popup (L22)
 ```
 
 Each provider entry has the status, the update time, and the limits.
@@ -137,8 +144,7 @@ It sends `PropertiesChanged` only when the JSON changes.
 
 `src/Lidget.Daemon` is a `net10.0` console host.
 It creates the same objects as `App.xaml.cs`, without the UI.
-The objects are the scheduler, the two providers, the history recorder, the threshold evaluator, the reset tracker, and the reset-expiry evaluator.
-It does not start the cost tracker.
+The objects are the scheduler, the two providers, the history recorder, the threshold evaluator, the reset tracker, the reset-expiry evaluator, and the cost tracker (L22).
 
 - The D-Bus name replaces the Windows mutex. If another copy owns the name, the new copy stops.
 - Notifications go to `org.freedesktop.Notifications`.
@@ -412,3 +418,21 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - The real service, with a separate home folder, refused a reset that is not in its snapshot.
 - No real reset was spent.
 - Open gates: a real redemption on Linux, the check in a Plasma panel, CI on Windows, and the release of this change.
+
+### 2026-12-29 — Same functions as Windows (L22, after `v0.4.0`)
+
+- Build and tests on Linux: 0 warnings, 462 passed, and 6 skipped. `Lidget.App` compiled on Linux, but did not run.
+- Click tests of `ResetsRow.qml` with `qmltestrunner`: 10 passed.
+- The real service ran with a separate home folder and a copy of the maintainer's history. The chart, the costs, and the reset history showed.
+  The peak memory was 130 MB with a cost scan of the real session logs.
+- The widget ran in a real panel: `plasmashell` 6.8.4 on a virtual `kwin_wayland`, with a provider that is not real.
+  The dot showed in both styles. `PopupRequested` opened the popup, and `Activity` showed the spinner.
+- `DesktopNotifier` with a notification server that is not real: only a click on a Lidget notification sent `PopupRequested`.
+  It also worked after a restart of the notification server.
+- Finding: the popup stayed too low and scrolled, although the screen had space. The content shrinks and grows while it loads.
+  The compositor answered the first size change late, and that answer undid the second change. The popup now changes its height one time, when the content is stable.
+  The full popup showed at 100%, 125%, and 200% scale.
+- Finding: the price table had no entry for the newest Claude models. D69 corrects it for Windows and Linux.
+- The images `docs/images/linux-widget.png` and `docs/images/linux-popup.png` show example values.
+- Open gates in the desktop: a click on a real notification, **Refresh** in the right-click menu, and **Open data folder**.
+- Other open gates: a real redemption on Linux, Codex on Linux, CI on Windows, and the release of this change.

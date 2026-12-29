@@ -116,12 +116,17 @@ Use an AppImage from `scripts/pack-linux.sh` or from a draft GitHub release, on 
 | --- | --- |
 | Run `lidget setup` on an account without Lidget, and add the widget to a panel | The widget list shows Lidget with its icon. Within 10 seconds, the widget shows each enabled provider. |
 | Run `lidget setup` again | It writes no file, and the service does not restart. |
-| Open the popup | It shows the limits, the pace, and the banked resets, if the account has them. No text is cut. |
+| Open the popup | It shows the limits, the pace, the costs, the banked resets, if the account has them, and the history chart. No text is cut, and it scrolls only on a small screen. |
+| Select **24 h** and **7 d** in the history chart | The chart shows each limit for the selected range. |
+| Click **Show the reset history** | The list shows the last reset events, and the popup gets higher. |
+| Read the panel item while a provider has a banked reset | A dot shows on the logo, in both styles. |
+| Click the refresh button, and then select **Refresh** in the right-click menu | A spinner shows during each refresh, and the **Updated** time changes to "just now". |
+| Click **Open data folder** in the settings dialog | The file manager shows the data folder. |
 | Click **Use reset** in the popup, and then **Cancel** | The confirmation shows the reset, its expiry time, and the current limits, and then closes. The journal has no "Redemption of" message. |
 | Click **Use reset**, and then **Use reset** in the confirmation. Do this only with a reset that you want to spend. | The popup shows "The limits were reset.". The limits and the count update. |
 | Change **Style** in the settings dialog, and click **Apply** | The panel item changes at once. **Apply** becomes disabled, and `settings.json` has the new value. |
 | Type `200` in **Notify at (% used)** | The dialog shows an error text. |
-| Set a threshold below the current used share, and click **Apply** | One Plasma notification shows at once, with the Lidget name and icon. |
+| Set a threshold below the current used share, and click **Apply** | One Plasma notification shows at once, with the Lidget name and icon. A click on it opens the popup. |
 | Run `systemctl --user stop lidget`, and then `start` | The stop takes less than 2 seconds. The panel shows a dim logo, and then the values. |
 | Sign out and sign in | The service starts, and the journal has no stop timeout for `lidget.service`. |
 | Update from the previous version with `LIDGET_UPDATE_FEED`. [Lidget for Linux](linux.md#develop-on-linux) gives the commands. | After a restart of the service, `Version` on D-Bus is the new version. After a restart of Plasma, the popup shows no version warning. |

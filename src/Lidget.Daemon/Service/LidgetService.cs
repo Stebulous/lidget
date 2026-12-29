@@ -55,6 +55,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     private DesktopNotifier? _notifier;
     private Task? _rebuildLoop;
     private bool _t3CodeWatching;
+    private int _refreshes;
 
     /// <param name="enterStopStep">Gets the name of each step of the stop, for <see cref="StopDeadline"/>.</param>
     public LidgetService(ILoggerFactory loggers, TimeProvider time, Action<string> enterStopStep)
@@ -144,6 +145,8 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
     {
         _bus = bus;
         _notifier = notifier;
+        notifier.Clicked += (_, _) => bus.RequestPopup();
+        _ = notifier.ListenAsync();
         bus.SetProperty("Settings", SettingsPatch.ToJson(_settings.Current));
         PublishSnapshot();
     }
@@ -156,7 +159,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         _rebuildLoop = Task.Run(() => RebuildLoopAsync(_stopping.Token));
     }
 
-    public void Refresh() => _ = RunAsync(_scheduler.RefreshNowAsync(), "refresh");
+    public void Refresh() => _ = RunAsync(ShowActivityAsync(_scheduler.RefreshNowAsync()), "refresh");
 
     public void RefreshIfStale()
     {
@@ -166,7 +169,7 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
             source.RequestResetDetails();
         }
 
-        _ = RunAsync(_scheduler.RefreshStaleAsync(StaleAge), "refresh of old data");
+        _ = RunAsync(ShowActivityAsync(_scheduler.RefreshStaleAsync(StaleAge)), "refresh of old data");
         if (_costs is not null)
         {
             _ = RunAsync(_costs.ScanIfStaleAsync(StaleAge, _stopToken), "cost scan");
@@ -333,6 +336,35 @@ public sealed class LidgetService : ILidgetBusHandler, IAsyncDisposable
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+        }
+    }
+
+    /// <summary>Sets the <c>Activity</c> property while a refresh that the user started runs.</summary>
+    private async Task ShowActivityAsync(Task refresh)
+    {
+        if (refresh.IsCompleted)
+        {
+            await refresh.ConfigureAwait(false);
+            return;
+        }
+
+        SetActivity(1);
+        try
+        {
+            await refresh.ConfigureAwait(false);
+        }
+        finally
+        {
+            SetActivity(-1);
+        }
+    }
+
+    private void SetActivity(int change)
+    {
+        lock (_publishGate)
+        {
+            _refreshes += change;
+            _bus?.SetProperty("Activity", _refreshes > 0 ? "refreshing" : string.Empty);
         }
     }
 
