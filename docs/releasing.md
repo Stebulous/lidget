@@ -11,7 +11,7 @@ Installed copies of Lidget update only from published releases. A draft release 
 
 - Push access to `Stebulous/lidget`, and the GitHub CLI (`gh`), signed in.
 - A clean `main` branch, in sync with `origin/main`, with green CI.
-- The checks in [the QA checklist](qa-checklist.md), done on an installer of the release candidate.
+- The checks in [the QA checklist](qa-checklist.md), done on an installer and an AppImage of the release candidate.
 
 ## Steps
 
@@ -26,9 +26,11 @@ Installed copies of Lidget update only from published releases. A draft release 
    ```
 
 4. Wait for the **Release** workflow in `.github/workflows/release.yml` to finish.
-   The workflow runs the tests, packs the release with `scripts/pack.ps1`, and uploads it to a draft release.
-   The workflow also downloads the previous release, so that Velopack can make a delta package.
+   The `release` job runs the tests, packs the Windows release with `scripts/pack.ps1`, and uploads it to a draft release.
+   Then the `linux` job packs the AppImage with `scripts/pack-linux.sh`, and adds it to the same draft.
+   Each job downloads the previous release of its channel, so that Velopack can make a delta package.
 5. Download `Lidget-win-Setup.exe` from the draft release, install it, and check that the widget shows live data.
+   On Plasma, do the same with `Lidget.AppImage` and `lidget setup`.
 6. Write the release notes in the draft. List the user-visible changes and the install steps.
    Say that copies installed with `Lidget-win-Setup.exe` update automatically. Do not list the earlier versions that get the update.
 7. Publish the draft:
@@ -43,6 +45,11 @@ Expected result: the release page shows **Latest**, with these assets:
 - `Lidget-0.2.0-full.nupkg`, and a delta package after the first release
 - `Lidget-win-Portable.zip`
 - `RELEASES` and `releases.win.json`
+- `Lidget.AppImage`
+- `Lidget-0.2.0-linux-full.nupkg`, and a delta package after the first Linux release
+- `RELEASES-linux` and `releases.linux.json`
+
+Publish the two platforms in one release. The install links in the guides use the latest release, so it must have both.
 
 Within 24 hours, installed copies download the update and install it at the next start.
 

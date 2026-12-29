@@ -48,3 +48,47 @@ jobs:
           -o artifacts/releases
           --releaseName "Lidget ${{ steps.version.outputs.value }}"
           --tag "${{ github.ref_name }}"
+
+  # Adds the AppImage to the draft release of the Windows job. The two packages have separate update channels.
+  linux:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install squashfs-tools
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools
+
+      - name: Test
+        run: dotnet test Lidget.Linux.slnf -c Release
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      # The first Linux release has no previous package.
+      - name: Download the previous release
+        continue-on-error: true
+        run: >-
+          dotnet vpk download github
+          --repoUrl "${{ github.server_url }}/${{ github.repository }}"
+          --token "${{ secrets.GITHUB_TOKEN }}"
+          --channel linux
+          -o artifacts/linux/releases
+
+      - name: Pack
+        run: ./scripts/pack-linux.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Upload to the draft release
+        run: >-
+          dotnet vpk upload github
+          --repoUrl "${{ github.server_url }}/${{ github.repository }}"
+          --token "${{ secrets.GITHUB_TOKEN }}"
+          --channel linux
+          -o artifacts/linux/releases
+          --merge
+          --releaseName "Lidget ${GITHUB_REF_NAME#v}"
+          --tag "${{ github.ref_name }}"

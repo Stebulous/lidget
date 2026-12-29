@@ -1,6 +1,7 @@
 # QA checklist
 
 Use this checklist to test a release candidate of Lidget on Windows 11.
+For the Linux version, use [Linux](#linux).
 The checks cover the shell integration and other behavior that unit tests cannot prove.
 Record each result, with the date, the version, and the revision, in the evidence log of [the development plan](plans/lidget-plan.md#evidence-log).
 
@@ -106,6 +107,23 @@ Expected result:
 - The `Run` value `Lidget` is gone.
 - `~/.claude/settings.json` has your original `statusLine` setting.
 - `%LOCALAPPDATA%\LidgetData` still exists.
+
+## Linux
+
+Use an AppImage from `scripts/pack-linux.sh` or from a draft GitHub release, on KDE Plasma 6.
+
+| Check | Expected result |
+| --- | --- |
+| Run `lidget setup` on an account without Lidget, and add the widget to a panel | The widget list shows Lidget with its icon. Within 10 seconds, the widget shows each enabled provider. |
+| Run `lidget setup` again | It writes no file, and the service does not restart. |
+| Open the popup | It shows the limits, the pace, and the banked resets, if the account has them. No text is cut. |
+| Change **Style** in the settings dialog, and click **Apply** | The panel item changes at once. **Apply** becomes disabled, and `settings.json` has the new value. |
+| Type `200` in **Notify at (% used)** | The dialog shows an error text. |
+| Set a threshold below the current used share, and wait for a refresh | One Plasma notification shows, with the Lidget name and icon. |
+| Run `systemctl --user stop lidget`, and then `start` | The stop takes less than 2 seconds. The panel shows a dim logo, and then the values. |
+| Sign out and sign in | The service starts, and the journal has no stop timeout for `lidget.service`. |
+| Update from the previous version with `LIDGET_UPDATE_FEED`. [Lidget for Linux](linux.md#develop-on-linux) gives the commands. | After a restart of the service, `Version` on D-Bus is the new version. After a restart of Plasma, the popup shows no version warning. |
+| Run `lidget remove` | The unit, the activation file, the desktop entry, the icon, and the widget are gone. The data folder stays. |
 
 ## One-week check
 
