@@ -110,7 +110,7 @@ A new notification for a limit replaces the old notification for that limit.
 ## Updates
 
 The service checks for a new release at start and every 24 hours, on the `linux` channel.
-It downloads an update in the background.
+It downloads an update in the background, to a cache folder that only you can open.
 At the next start of the service, it installs the update, and systemd starts the new version.
 
 The Plasma widget gets the new version at the same time, but Plasma shows it only after you sign in again.
@@ -121,6 +121,7 @@ Until then, the popup tells you that the widget and the service have different v
 Run `~/Applications/Lidget.AppImage remove`.
 It stops and disables the service, and removes the unit, the activation file, the desktop entry, the icon, and the widget.
 It keeps the data folder `~/.local/share/LidgetData`. Delete the folder to remove the history and the settings.
+You can also delete the AppImage and `~/.cache/Lidget`, which has the last downloaded update.
 
 ## Files
 
@@ -131,6 +132,7 @@ It keeps the data folder `~/.local/share/LidgetData`. Delete the folder to remov
 | `~/.local/share/applications/io.github.Stebulous.Lidget.desktop` | `lidget setup` | A hidden desktop entry for the notification settings |
 | `~/.local/share/icons/hicolor/scalable/apps/io.github.stebulous.lidget.svg` | `lidget setup`, and the service after an update | The Lidget icon |
 | `~/.local/share/plasma/plasmoids/io.github.stebulous.lidget/` | `kpackagetool6` | The Plasma widget |
+| `~/.cache/Lidget/packages/` | The service | The downloaded updates |
 | `~/.local/share/LidgetData/` | The service | The data folder. [Data sources and files](data-sources.md) describes its files. |
 
 `LIDGET_DATA_DIR` changes the data folder, as on Windows.
@@ -143,7 +145,7 @@ It keeps the data folder `~/.local/share/LidgetData`. Delete the folder to remov
 | The popup says that the widget and the service have different versions. | Sign out and sign in again, or run `systemctl --user restart plasma-plasmashell`. |
 | A provider shows **Install the Codex CLI to show Codex limits.** | Put `codex` on the `PATH` of the systemd user manager, then restart the service. |
 | The log says **The stop did not finish in 5 seconds**. | Lidget stopped itself, and no data is lost. Report the step that the log names. |
-| The widget is not in **Add or Manage Widgets**. | Run `lidget setup` again, then restart Plasma. |
+| The widget is not in **Add or Manage Widgets**. | Close the list and open it again. If the widget is still not there, run `lidget setup` again, then restart Plasma. |
 
 Read the service log with `journalctl --user -u lidget`.
 The service also writes `~/.local/share/LidgetData/logs/lidget-<date>.log`.

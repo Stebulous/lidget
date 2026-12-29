@@ -12,7 +12,13 @@ using Tmds.DBus.Protocol;
 
 // Velopack must run first: it handles the install and update hooks. The service installs a downloaded update
 // itself at start (UpdateService.ApplyPendingUpdate), and systemd starts the new version.
-Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+var velopack = Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false);
+if (OperatingSystem.IsLinux())
+{
+    velopack.SetLocator(new UserPackagesLocator());
+}
+
+velopack.Run();
 
 var version = typeof(LidgetService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
 

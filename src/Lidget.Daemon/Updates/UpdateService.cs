@@ -65,10 +65,11 @@ public sealed class UpdateService(ILogger logger, TimeProvider time) : IAsyncDis
     private static UpdateManager CreateManager()
     {
         var options = new UpdateOptions { ExplicitChannel = Channel };
+        var locator = OperatingSystem.IsLinux() ? new UserPackagesLocator() : null;
         var feed = Environment.GetEnvironmentVariable(AppInfo.UpdateFeedVariable);
         return string.IsNullOrWhiteSpace(feed)
-            ? new UpdateManager(new GithubSource(AppInfo.RepositoryUrl, accessToken: null, prerelease: false), options)
-            : new UpdateManager(feed, options);
+            ? new UpdateManager(new GithubSource(AppInfo.RepositoryUrl, accessToken: null, prerelease: false), options, locator)
+            : new UpdateManager(feed, options, locator);
     }
 
     private async Task RunAsync(UpdateManager manager, CancellationToken ct)
