@@ -34,15 +34,13 @@ The MVP is complete when these items are true:
 
 ## Non-goals
 
-- Banked resets in the widget: the reset view and redemption.
+- The redemption of banked resets. The popup shows them (L17).
 - The history chart and the cost estimates.
 - The statusline feed and its wrapper on Linux.
 - Desktops other than KDE Plasma 6, such as GNOME or Waybar.
 - nfpm packages, the AUR, the KDE Store, and Flatpak.
-- A published Linux release, and changes to [the release runbook](../releasing.md).
 - NativeAOT for the service.
 - A Windows app that uses the service.
-- A merge of the `linux` branch into `main`.
 
 ## Decisions
 
@@ -63,6 +61,9 @@ The MVP is complete when these items are true:
 | L13 | Packaging | For an update, the service gives the package to the Velopack updater and stops with exit code 75. The unit has `ExitType=cgroup` and `RestartForceExitStatus=75`, so systemd starts the new AppImage. | A copy that the updater starts keeps the old AppImage mounted (evidence 2026-11-26). A copy that systemd starts does not. | agent |
 | L14 | Packaging | The unit has `KillMode=mixed`. | With the default mode, a stop also stops the FUSE process of the AppImage, and the service crashes with SIGBUS (evidence 2026-11-26). | agent |
 | L15 | Packaging | The binary writes its own version into the embedded `metadata.json` of the widget. | The widget warns when its version and the service version are different. One version source prevents a false warning. | agent |
+| L16 | Service | A stop that takes more than 5 seconds ends the process with `_exit`, and the log names the step. The unit has `TimeoutStopSec=10`. | One stop on 2026-12-28 hung until systemd killed the service. The cause is not known (evidence 2026-12-29). | agent |
+| L17 | Experience | The popup shows the banked resets as text. It cannot redeem them. | The service warns about an expiry, so the user must see which reset it is. Redemption stays out of scope. | agent |
+| L18 | Packaging | One GitHub release has the Windows and the Linux packages, on separate Velopack channels. | A Linux-only release would be the latest release, and the Windows download link would have no installer. | agent |
 
 ## Constraints
 
@@ -219,6 +220,16 @@ Start L1 only after a go decision on T-L0.2.
 - [x] **T-L1.5 Local Velopack build** — `vpk pack` for `linux-x64` on the `linux` channel, and an update from version A to version B from a local folder. Acceptance: the update installs at the next start, and the widget changes to version B after a Plasma restart. No release is published.
 - [x] **T-L1.6 QA** — light and dark themes, 100% and 125% scale, a stop and a start of the service, a provider failure, and a threshold notification. Acceptance: the evidence log has the results and the tested commit.
 
+### L2 — First release
+
+Outcome: a published release has `Lidget.AppImage`, next to the Windows packages.
+This part replaces the non-goals "a published Linux release" and "a merge of the `linux` branch into `main`".
+
+- [x] **T-L2.1 Polish** — the stop deadline (L16), the banked resets in the popup (L17), and a Lidget icon.
+- [x] **T-L2.2 Pipeline and documentation** — the Linux jobs in CI and in the release workflow (L18), the README, the release runbook, and the QA checklist.
+- [ ] **T-L2.3 Release candidate QA** — the [Linux checks](../qa-checklist.md#linux) on an installed release candidate. Codex is not checked live, because the maintainer has no Codex plan now.
+- [ ] **T-L2.4 Release** — push `linux`, get green CI for Windows and Linux, merge into `main`, and follow [the release runbook](../releasing.md). Each step needs the maintainer's permission.
+
 ## Assumptions to confirm
 
 - The Windows build of `Lidget.sln` passes after each change to the shared projects. Open gate: it needs the Windows workstation.
@@ -307,3 +318,17 @@ Each entry has a date, a revision, the commands, the results, and the open gates
   - A click on **Apply** in the real dialog is not tested. The session had no tool to click.
   - The Windows build and test of `Lidget.sln` (Constraints). The test project now references `Lidget.Daemon`.
   - The panel position left of the system tray needs a manual drag (`lidget setup` does not change the panel).
+
+### 2026-12-29 — Shutdown hang and T-L2.1 polish (0.4.0-rc.1, not installed)
+
+- Daily use: the installed 0.3.0 ran until 2026-12-29 with Claude only. Codex was turned off in the settings.
+- Finding: the journal from December 27 has 4 stops. On December 28, one stop during a power-off logged "Stopping" and then hung.
+  systemd killed the service after 10 seconds, the limit of this computer. The systemd default is 90 seconds.
+- The cause is not known. The 0.3.0 build did not hang in 252 test stops, with log writes to the T3 Code feed and D-Bus calls.
+- L16 ends such a stop. A test program with a blocked exit ended after 5.0 seconds. The 0.4.0-rc.1 build did not hang in 132 test stops.
+- Build and tests: 0 warnings, 412 passed, and 6 skipped. The computer has only .NET 11, so the tests used `DOTNET_ROLL_FORWARD=Major`.
+- The popup with sample resets was checked in an offscreen `qml6` window, not in a panel.
+- Incident: the first stress test started the D-Bus activation file of the real installation.
+  A second copy of 0.3.0 used the real data folder for 24 seconds, and it probably sent one Claude usage request. No rate limit followed.
+  Set `HOME` and `XDG_DATA_HOME` before `dbus-run-session` to prevent this.
+- Open gates: T-L2.3, T-L2.4, and the Windows build of `Lidget.sln`. The Linux jobs in the workflows did not run yet.

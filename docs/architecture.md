@@ -113,12 +113,13 @@ It does not start the cost tracker, the statusline feed, or the reset redemption
 
 - `LidgetBusObject` gives the properties `Version`, `Snapshot`, and `Settings`, and the methods `Refresh`, `RefreshIfStale`, and `UpdateSettings`.
   It sends `PropertiesChanged` only when a value changes.
-- `SnapshotDocument` in `Lidget.Core` makes the `Snapshot` JSON, with the display text of each limit.
+- `SnapshotDocument` in `Lidget.Core` makes the `Snapshot` JSON, with the display text of each limit and banked reset.
   The service builds it again for each snapshot, each settings change, and each minute.
 - `SettingsPatch` in `Lidget.Core` checks a settings change from the widget, and rejects a change with an unknown key or a wrong value.
 - `DesktopNotifier` shows notifications through `org.freedesktop.Notifications`.
 - The bus name replaces the Windows mutex. A second copy cannot own the name, and stops.
-- `Installer` writes the systemd unit and installs the embedded widget. At start, the service upgrades an installed widget that is different.
+- `Installer` writes the systemd unit and the icon, and installs the embedded widget. At start, the service upgrades an installed widget or icon that is different.
+- `StopDeadline` ends the process if a stop takes more than 5 seconds, and logs the step that did not finish.
 
 ## Storage
 

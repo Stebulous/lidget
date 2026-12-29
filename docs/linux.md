@@ -17,13 +17,14 @@ The service makes all display text, so the widget and the Windows app show the s
 
 ## Requirements
 
-- KDE Plasma 6 on Wayland or X11, with `kpackagetool6` and `systemctl`.
+- An x64 computer with KDE Plasma 6 on Wayland or X11, with `kpackagetool6` and `systemctl`.
 - A signed-in Claude Code (`~/.claude/.credentials.json`) for the Claude limits.
 - The Codex CLI on `PATH` for the Codex limits.
 
 ## Install Lidget
 
-1. Put `Lidget.AppImage` in a permanent folder, for example `~/Applications`.
+1. Download `Lidget.AppImage` from the [latest release](https://github.com/Stebulous/lidget/releases/latest).
+   Put it in a permanent folder, for example `~/Applications`.
 2. Make it executable: `chmod +x ~/Applications/Lidget.AppImage`.
 3. Run `~/Applications/Lidget.AppImage setup`.
 4. Right-click the panel, and select **Add or Manage Widgets**.
@@ -34,7 +35,7 @@ Expected result: the widget shows each enabled provider within 10 seconds.
 `lidget setup` does these steps:
 
 1. It installs or upgrades the Plasma widget from the AppImage.
-2. It writes the systemd unit, the D-Bus activation file, and a hidden desktop entry.
+2. It writes the icon, the systemd unit, the D-Bus activation file, and a hidden desktop entry.
 3. It enables `lidget.service`, and starts it.
 
 A second `lidget setup` changes only the files that are different.
@@ -57,6 +58,10 @@ Click the widget to open the popup.
 The popup shows each limit with its share, its reset time, and its pace.
 A red pace text means that the limit runs out before it resets, at the average rate so far.
 The refresh button reads the limits again. The settings button opens the settings.
+
+If a provider gave you banked resets, a **Resets** row shows the number of available resets and each expiry time.
+A reset in its last 24 hours has the warning color.
+The Linux version cannot use a reset. Use it in the app of the provider before it expires.
 
 When the popup opens, the service reads each provider whose data is older than 60 seconds.
 
@@ -110,7 +115,7 @@ Until then, the popup tells you that the widget and the service have different v
 ## Remove Lidget
 
 Run `~/Applications/Lidget.AppImage remove`.
-It stops and disables the service, removes the unit, the activation file, the desktop entry, and the widget.
+It stops and disables the service, and removes the unit, the activation file, the desktop entry, the icon, and the widget.
 It keeps the data folder `~/.local/share/LidgetData`. Delete the folder to remove the history and the settings.
 
 ## Files
@@ -120,6 +125,7 @@ It keeps the data folder `~/.local/share/LidgetData`. Delete the folder to remov
 | `~/.config/systemd/user/lidget.service` | `lidget setup` | The systemd user unit |
 | `~/.local/share/dbus-1/services/io.github.Stebulous.Lidget.service` | `lidget setup` | The D-Bus activation file. A call to the bus name starts the unit. |
 | `~/.local/share/applications/io.github.Stebulous.Lidget.desktop` | `lidget setup` | A hidden desktop entry for the notification settings |
+| `~/.local/share/icons/hicolor/scalable/apps/io.github.stebulous.lidget.svg` | `lidget setup`, and the service after an update | The Lidget icon |
 | `~/.local/share/plasma/plasmoids/io.github.stebulous.lidget/` | `kpackagetool6` | The Plasma widget |
 | `~/.local/share/LidgetData/` | The service | The data folder. [Data sources and files](data-sources.md) describes its files. |
 
@@ -132,6 +138,7 @@ It keeps the data folder `~/.local/share/LidgetData`. Delete the folder to remov
 | The widget shows a dim logo, and the popup says **The Lidget service is not running**. | Run `systemctl --user start lidget`. If it stops again, read the log. |
 | The popup says that the widget and the service have different versions. | Sign out and sign in again, or run `systemctl --user restart plasma-plasmashell`. |
 | A provider shows **Install the Codex CLI to show Codex limits.** | Put `codex` on the `PATH` of the systemd user manager, then restart the service. |
+| The log says **The stop did not finish in 5 seconds**. | Lidget stopped itself, and no data is lost. Report the step that the log names. |
 | The widget is not in **Add or Manage Widgets**. | Run `lidget setup` again, then restart Plasma. |
 
 Read the service log with `journalctl --user -u lidget`.

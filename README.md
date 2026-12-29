@@ -3,10 +3,12 @@
 [![CI](https://github.com/Stebulous/lidget/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Stebulous/lidget/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Stebulous/lidget)](https://github.com/Stebulous/lidget/releases/latest)
 [![Platform: Windows 11](https://img.shields.io/badge/platform-Windows%2011-0078D4)](docs/user-guide.md)
+[![Platform: KDE Plasma 6](https://img.shields.io/badge/platform-KDE%20Plasma%206-1D99F3)](docs/linux.md)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License: MIT](https://img.shields.io/github/license/Stebulous/lidget)](LICENSE)
 
 Lidget is a Windows 11 taskbar widget that shows the usage limits of AI subscription plans.
+A version for KDE Plasma 6 on Linux shows the limits in a panel.
 It tracks Claude (Pro and Max plans, through Claude Code) and Codex (ChatGPT plans, through the Codex CLI).
 The name joins "limits" and "widget".
 
@@ -19,12 +21,17 @@ The name joins "limits" and "widget".
 
 | Your task | Read |
 | --- | --- |
-| Install and use Lidget | [User guide](docs/user-guide.md) |
+| Install and use Lidget on Windows | [User guide](docs/user-guide.md) |
+| Install and use Lidget on Linux | [Lidget for Linux](docs/linux.md) |
 | See what Lidget reads and writes | [Data sources and files](docs/data-sources.md) |
 | Build Lidget or propose a change | [CONTRIBUTING.md](CONTRIBUTING.md) and [Development](docs/development.md) |
 | Find another document | [Documentation index](docs/README.md) |
 
 ## Current behavior
+
+This list describes the Windows version.
+The Linux version has the limits, the pace, the two widget styles, the notifications, and the updates.
+It shows banked resets, but it cannot use them. It has no cost estimates, history chart, or statusline feed.
 
 - The widget shows the tightest limit of each provider as a bar and a percentage.
   By default, the percentage is the share of the limit that is left. A setting changes it to the used share.
@@ -49,6 +56,8 @@ The name joins "limits" and "widget".
 
 ## Install
 
+On Linux, follow [Lidget for Linux](docs/linux.md#install-lidget). On Windows:
+
 1. Download `Lidget-win-Setup.exe` from the [latest release](https://github.com/Stebulous/lidget/releases/latest).
 2. Run the installer. It is not signed, so SmartScreen can show a warning. Select **More info**, and then **Run anyway**.
 
@@ -59,7 +68,7 @@ The [user guide](docs/user-guide.md) has the full steps.
 
 ## Build and test
 
-Prerequisites: Windows 11 and the .NET 10 SDK.
+Prerequisites: Windows 11 and the .NET 10 SDK. On Linux, use `Lidget.Linux.slnf` instead of `Lidget.sln`.
 
 ```powershell
 dotnet build Lidget.sln
