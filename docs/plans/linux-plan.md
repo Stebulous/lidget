@@ -372,3 +372,14 @@ Each entry has a date, a revision, the commands, the results, and the open gates
   L20 corrects it: 0.4.0-rc.3 updated to 0.4.0-rc.4 on the same account, with the package in its cache folder.
 - Build and tests: 0 warnings, 414 passed, and 6 skipped. The maintainer's installation has 0.4.0-rc.3.
 - Open gates: T-L2.4, the Linux job of the release workflow, and an update from a published GitHub release. Codex was not checked live.
+
+### 2026-12-29 — T-L2.4 draft release 0.4.0 (tag `v0.4.0`, revision `db36853`)
+
+- The maintainer approved the merge, the tag, and the draft. `main` was fast-forwarded to `linux`. CI passed on Windows and Linux.
+- Release run 52507345750 passed. The `linux` job added its files to the draft of the `release` job with `--merge`.
+  Velopack does not upload `RELEASES-linux`, so the release runbook does not list it now.
+- The draft has 9 assets. The SHA-256 values and the sizes of the 3 packages match the two update feeds.
+- `Lidget.AppImage` from the draft gave version 0.4.0, started with a separate home folder and D-Bus, and stopped cleanly.
+- Windows: `src/Lidget.App`, `src/Lidget.StatusLine`, and `src/Lidget.Providers` did not change after `v0.3.0`.
+- Open gates: the check of the draft installer on Windows, the publication, and an update from the published release on Windows and Linux.
+  The maintainer's Linux installation stays on 0.4.0-rc.3 for that update check.

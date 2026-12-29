@@ -47,7 +47,7 @@ Expected result: the release page shows **Latest**, with these assets:
 - `RELEASES` and `releases.win.json`
 - `Lidget.AppImage`
 - `Lidget-0.2.0-linux-full.nupkg`, and a delta package after the first Linux release
-- `RELEASES-linux` and `releases.linux.json`
+- `releases.linux.json`
 
 Publish the two platforms in one release. The install links in the guides use the latest release, so it must have both.
 
