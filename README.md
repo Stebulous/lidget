@@ -111,3 +111,5 @@ dotnet test Lidget.Linux.slnf
 
 Lidget uses the [MIT license](LICENSE).
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the code, data, and packages from other projects.
+
+Made by [Vision Softworks](https://vsn.gg).
