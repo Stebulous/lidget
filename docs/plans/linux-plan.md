@@ -436,3 +436,13 @@ Each entry has a date, a revision, the commands, the results, and the open gates
 - The images `docs/images/linux-widget.png` and `docs/images/linux-popup.png` show example values.
 - Open gates in the desktop: a click on a real notification, **Refresh** in the right-click menu, and **Open data folder**.
 - Other open gates: a real redemption on Linux, Codex on Linux, CI on Windows, and the release of this change.
+
+### 2026-12-30 — 0.5.0 release candidate QA (0.5.0-rc.2, CI on `e4ea516`)
+
+- CI run 52545755586 passed: 468 tests on Windows, and 462 on Linux with 6 skipped.
+- Update: the installed 0.5.0-rc.1 installed 0.5.0-rc.2 from a local `LIDGET_UPDATE_FEED`. `settings.json` did not change, and the log had no warning.
+- Claude had status `ok`. Each model in the cost estimate had a price.
+- The maintainer did the open checks in the desktop, and accepted them: the popup, **Refresh**, **Open data folder**, and a click on a real notification.
+  The notification check used a temporary threshold of 10% with a used share of 15%.
+- No real reset was spent.
+- Open gates: a real redemption on Linux, Codex on Linux, the draft installer on Windows, and the release of 0.5.0.
