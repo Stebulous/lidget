@@ -446,3 +446,14 @@ Each entry has a date, a revision, the commands, the results, and the open gates
   The notification check used a temporary threshold of 10% with a used share of 15%.
 - No real reset was spent.
 - Open gates: a real redemption on Linux, Codex on Linux, the draft installer on Windows, and the release of 0.5.0.
+
+### 2026-12-31 — Published release 0.5.0 (tag `v0.5.0`, revision `a6929ac`)
+
+- CI and release run 52902301063 passed: 468 tests on Windows, and 462 on Linux with 6 skipped.
+- The draft had 10 assets, with a delta package for each platform. The SHA-256 values and the sizes of the 4 packages matched the two update feeds.
+- `Lidget.AppImage` from the draft gave version 0.5.0 with a separate home folder and D-Bus, and stopped cleanly.
+- The maintainer installed the draft on Windows, reported that it looked good, and approved the publication.
+- `v0.5.0` is the latest release. The Setup, Portable, and AppImage links and the two update feeds work without a sign-in.
+- Linux update from GitHub: 0.5.0-rc.2 installed 0.5.0 at the next start. The installed file is identical to the published `Lidget.AppImage`.
+  `settings.json` did not change, and the service log had no warning.
+- Open gates: a real redemption on Linux, a live check of Codex on Linux, and an automatic update from 0.4.0 to 0.5.0 on Windows.
