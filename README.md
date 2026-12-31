@@ -40,15 +40,19 @@ These functions are the same on Windows and Linux:
   - The [pace](docs/user-guide.md#read-the-pace) of each limit: on pace, in reserve, or in deficit.
     If a limit runs out before its reset at the current rate, a colored text shows the time until it runs out.
   - The API-equivalent cost for today, the last 7 days, and the last 30 days, from local session logs.
+    If Lidget does not know the price of a model, a note names the model, and the totals do not include it.
   - A history chart of the last 24 hours or 7 days.
   - The [banked resets](docs/user-guide.md#use-a-banked-reset), with their expiry times and history.
     You can use a reset from the popup, after a confirmation.
 - A notification shows when the used share of a limit passes 80% and 95%.
   Another notification shows 24 hours and 2 hours before a banked reset expires.
+  A click on a notification opens the popup.
+- A right-click on the widget opens a menu with **Refresh** and the settings.
 - Claude values update while you work, from the T3 Code logs.
   Lidget also reads the usage response that Claude Code saves.
   Lidget then sends fewer requests to the Claude usage endpoint, which Anthropic rate-limits.
 - Lidget checks GitHub Releases for updates every 24 hours, and installs a downloaded update at the next start.
+  If a check fails, Lidget tries again after 5 minutes, and then after longer delays.
 
 These functions are different:
 
