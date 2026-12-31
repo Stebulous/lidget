@@ -19,6 +19,7 @@ The guides describe the current `main` branch.
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Propose a change, and prepare a pull request |
 | [Development](development.md) | Build, test, run, and package Lidget |
 | [Architecture](architecture.md) | Find the project and the class that owns a behavior |
+| [Cryptography](crypto.md) | See the algorithms that Lidget uses, and who controls each one |
 | [QA checklist](qa-checklist.md) | Do the manual checks for a release candidate |
 | [Release Lidget](releasing.md) | Tag, review, and publish a release |
 | [Linux plan](plans/linux-plan.md) | See the decisions, the tasks, and the evidence of the Linux version |
@@ -41,6 +42,7 @@ Each fact has one owner page. Other pages link to it:
 | Sources, requests, and written files | [Data sources and files](data-sources.md) |
 | Commands and environment variables | [Development](development.md) |
 | Release steps | [Release Lidget](releasing.md) |
+| Algorithms, TLS, and hashes | [Cryptography](crypto.md) |
 | Decisions and evidence | [The development plan](plans/lidget-plan.md) |
 
 [The writing guide](writing-guide.md#status-words) defines the status words.
